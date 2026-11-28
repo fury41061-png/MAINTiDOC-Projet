@@ -144,7 +144,21 @@ with st.sidebar:
     mode = st.radio("Mode de réponse", ["Agent (LangChain)", "RAG direct"], label_visibility="collapsed")
     top_k = st.slider("Passages récupérés", 1, 10, SETTINGS.top_k)
     filter_type = st.selectbox("Filtrer le type", ["Tous", "texte", "tableau", "image"])
-    st.caption(f"Modèle : `{SETTINGS.ollama_model}`")
+    st.caption(f"Modèle local : `{SETTINGS.ollama_model}` · `{SETTINGS.ollama_host}`")
+
+    if st.button("🧪 Tester le modèle local", use_container_width=True):
+        with st.spinner("Appel à Ollama…"):
+            try:
+                import ollama
+
+                reply = ollama.chat(
+                    model=SETTINGS.ollama_model,
+                    messages=[{"role": "user", "content": "Réponds uniquement par MODELE_OK"}],
+                    options={"temperature": 0},
+                )
+                st.success(f"**{SETTINGS.ollama_model}** → {reply['message']['content'][:100]}")
+            except Exception as exc:
+                st.error(f"Ollama injoignable : {exc}")
 
     st.divider()
     st.markdown(
@@ -189,10 +203,12 @@ def show_sources(sources) -> None:
     if not sources:
         return
     st.markdown('<div class="section-title">📎 Sources consultées</div>', unsafe_allow_html=True)
-    for item in sources:
+    for rank, item in enumerate(sources, start=1):
         hit = item if isinstance(item, SearchHit) else SearchHit(
             id=item["id"], content=item["content"], metadata=item["metadata"], score=item["score"]
         )
+        # Les extraits de l'onglet Corpus n'ont pas de rang : on le met ici.
+        hit.metadata.setdefault("_rank", rank)
         typ = hit.metadata.get("type", "texte")
         head = escape(f"{hit.ref} {hit.label}")
         body = escape(truncate(hit.content, 420)).replace("\n", "<br>")
@@ -227,6 +243,7 @@ def answer_question(question: str) -> None:
                         for m in st.session_state.messages[:-1]
                     ],
                 )
+        st.caption(f"🤖 Réponse générée avec **{SETTINGS.ollama_model}** (local, via Ollama)")
         st.markdown(result["answer"])
         show_sources(result["sources"])
     st.session_state.messages.append({

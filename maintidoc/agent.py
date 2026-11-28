@@ -143,6 +143,10 @@ class MaintiDocAgent:
                 config={"recursion_limit": 12},
             )
             messages = result.get("messages", [])
+            # Si le modèle a répondu sans appeler d'outil, ce n'est pas du RAG :
+            # on laisse le repli Ollama faire une vraie recherche.
+            if not any(getattr(m, "type", "") == "tool" for m in messages):
+                return None
             for message in reversed(messages):
                 content = getattr(message, "content", "")
                 if content and getattr(message, "type", "") == "ai":
@@ -189,6 +193,20 @@ class MaintiDocAgent:
                 )
                 message = response.get("message", {})
                 calls = message.get("tool_calls") or []
+                # qwen3 renvoie parfois l'appel d'outil comme JSON dans le texte
+                # au lieu du champ tool_calls : on le reconnaît quand même.
+                if not calls:
+                    raw = (message.get("content") or "").strip()
+                    if raw.startswith("{"):
+                        try:
+                            obj = json.loads(raw)
+                            if isinstance(obj, dict) and "name" in obj:
+                                calls = [{"function": {
+                                    "name": obj["name"],
+                                    "arguments": obj.get("arguments") or {},
+                                }}]
+                        except json.JSONDecodeError:
+                            pass
                 if not calls:
                     content = (message.get("content") or "").strip()
                     return content or None
