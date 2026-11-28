@@ -1,4 +1,4 @@
-"""L'interface Streamlit.
+"""Interface Streamlit — MAINTiDOC.
 
 C'est la partie que je montre en démo : on charge un PDF, on construit l'index,
 on pose une question, et on voit la réponse avec ses sources.
@@ -8,7 +8,7 @@ Lancement : streamlit run app.py
 
 from __future__ import annotations
 
-import json
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -17,179 +17,325 @@ from maintidoc.agent import MaintiDocAgent
 from maintidoc.config import get_settings
 from maintidoc.images import describe_with_vlm, find_similar_images
 from maintidoc.indexer import build_index, get_context
-from maintidoc.rag import NO_ANSWER, rag_answer
+from maintidoc.rag import rag_answer
 from maintidoc.utils import SearchHit, truncate
 
 st.set_page_config(page_title="MAINTiDOC — Assistant maintenance", page_icon="🧰", layout="wide")
 
-# Le contexte d'index est gardé en cache dans indexer.py, donc pas besoin de
-# recharge les modèles à chaque fois que Streamlit relance le script.
+# ------------------------------------------------------------------ Style
+st.markdown(
+    """
+    <style>
+    :root {
+        --navy: #0f2d4d;
+        --blue: #1769aa;
+        --teal: #12a3a3;
+        --ink: #1b2b3a;
+        --muted: #6b7c8d;
+        --line: #e2e9f0;
+    }
+    .block-container { padding-top: 1.6rem; max-width: 1240px; }
+    .stApp { background: #f4f7fb; }
 
+    /* Bandeau d'accueil */
+    .hero {
+        background: linear-gradient(120deg, #0f2d4d 0%, #1769aa 55%, #12a3a3 100%);
+        border-radius: 18px; padding: 26px 30px; color: #fff;
+        box-shadow: 0 12px 30px rgba(15,45,77,.18); margin-bottom: 20px;
+    }
+    .hero h1 { margin: 0; font-size: 30px; letter-spacing: -.5px; }
+    .hero p { margin: 6px 0 14px 0; font-size: 15px; opacity: .92; }
+    .tag {
+        display: inline-block; background: rgba(255,255,255,.16);
+        border: 1px solid rgba(255,255,255,.28); border-radius: 999px;
+        padding: 4px 12px; font-size: 12px; margin-right: 7px; font-weight: 600;
+    }
+
+    /* Cartes */
+    .card {
+        background: #fff; border: 1px solid var(--line); border-radius: 14px;
+        padding: 16px 18px; box-shadow: 0 4px 14px rgba(15,45,77,.06); height: 100%;
+    }
+    .kpi { text-align: center; }
+    .kpi .num { font-size: 26px; font-weight: 700; color: var(--navy); line-height: 1.1; }
+    .kpi .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+    .section-title { font-size: 15px; font-weight: 700; color: var(--navy); margin: 4px 0 10px; }
+    .hint { color: var(--muted); font-size: 13px; }
+
+    /* Badges de source */
+    .src {
+        background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--blue);
+        border-radius: 10px; padding: 10px 14px; margin: 8px 0;
+        box-shadow: 0 2px 8px rgba(15,45,77,.05);
+    }
+    .src.image { border-left-color: var(--teal); }
+    .src.tableau { border-left-color: #d98324; }
+    .src-head { font-size: 13px; font-weight: 700; color: var(--navy); }
+    .src-body { font-size: 12.5px; color: #37485a; margin-top: 5px; line-height: 1.45; }
+    .pill {
+        display: inline-block; border-radius: 999px; padding: 1px 9px;
+        font-size: 11px; font-weight: 700; background: #e8f1fb; color: var(--blue);
+    }
+    .pill.image { background: #e2f7f5; color: #0d7f7f; }
+    .pill.tableau { background: #fdf0df; color: #a45f12; }
+    .score { float: right; color: var(--muted); font-size: 11px; font-weight: 600; }
+
+    /* Messages du chat */
+    [data-testid="stChatMessage"] {
+        border-radius: 14px; padding: 10px 14px; margin: 6px 0;
+        box-shadow: 0 2px 10px rgba(15,45,77,.06); background: #fff;
+        border: 1px solid var(--line);
+    }
+    [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) { background: #edf4fc; }
+
+    /* Onglets et barre latérale */
+    .stTabs [data-baseweb="tab-list"] { gap: 6px; }
+    .stTabs [data-baseweb="tab"] { border-radius: 10px 10px 0 0; padding: 8px 16px; font-weight: 600; }
+    .stTabs [aria-selected="true"] { background: #e6f0fa; color: var(--navy); }
+    .stSidebar { background: #fbfcfe; }
+    .status-ok { color: #12805c; font-weight: 700; font-size: 13px; }
+    .status-warn { color: #b3651a; font-weight: 700; font-size: 13px; }
+    .footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ------------------------------------------------------------------ Réglages
 SETTINGS = get_settings()
 SETTINGS.ensure_dirs()
 
-st.title("🧰 MAINTiDOC")
-st.caption("Assistant documentaire multimodal pour techniciens de maintenance — projet intégrateur, Partie 1.")
+st.markdown(
+    """
+    <div class="hero">
+        <h1>🧰 MAINTiDOC</h1>
+        <p>Assistant documentaire multimodal pour techniciens de maintenance — projet intégrateur, partie 1.</p>
+        <span class="tag">RAG sourcé</span><span class="tag">CLIP</span>
+        <span class="tag">Qwen / Ollama</span><span class="tag">LangChain</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ------------------------------------------------------------------ Sidebar
-st.sidebar.header("Corpus documentaire")
-uploaded = st.sidebar.file_uploader("Choisir un PDF", type=["pdf"])
-if uploaded is not None:
-    target = SETTINGS.data_dir / "uploaded.pdf"
-    target.write_bytes(uploaded.getvalue())
-    active_pdf = target
-else:
-    active_pdf = SETTINGS.pdf_path
+with st.sidebar:
+    st.markdown('<div class="section-title">📄 Corpus documentaire</div>', unsafe_allow_html=True)
+    uploaded = st.file_uploader("Choisir un PDF", type=["pdf"], label_visibility="collapsed")
+    if uploaded is not None:
+        target = SETTINGS.data_dir / "uploaded.pdf"
+        target.write_bytes(uploaded.getvalue())
+        active_pdf = target
+    else:
+        active_pdf = SETTINGS.pdf_path
 
-st.sidebar.write(f"**Document actif :** `{active_pdf.name}`")
+    st.caption(f"Document actif : **{active_pdf.name}**")
 
-if st.sidebar.button("🔨 Construire / reconstruire l'index", use_container_width=True):
-    with st.spinner("Extraction, embeddings et indexation en cours…"):
-        try:
-            manifest = build_index(SETTINGS, active_pdf)
-            st.cache_resource.clear()
-            st.sidebar.success(f"Index prêt : {manifest['total']} passages ({manifest['backend']}).")
-        except Exception as exc:
-            st.sidebar.error(f"Échec de l'indexation : {exc}")
+    if st.button("🔨 Construire / reconstruire l'index", use_container_width=True, type="primary"):
+        with st.spinner("Extraction, embeddings et indexation…"):
+            try:
+                manifest = build_index(SETTINGS, active_pdf)
+                st.cache_resource.clear()
+                st.success(f"Index prêt : {manifest['total']} passages ({manifest['backend']}).")
+            except Exception as exc:
+                st.error(f"Échec de l'indexation : {exc}")
 
-ctx = get_context(SETTINGS)
-if ctx:
-    st.sidebar.caption(
-        f"Index : **{ctx.manifest['backend']}** · {ctx.manifest['total']} passages · "
-        f"{'CLIP' if ctx.use_clip else 'embeddings texte'}"
+    st.divider()
+    st.markdown('<div class="section-title">⚙️ Paramètres</div>', unsafe_allow_html=True)
+    mode = st.radio("Mode de réponse", ["Agent (LangChain)", "RAG direct"], label_visibility="collapsed")
+    top_k = st.slider("Passages récupérés", 1, 10, SETTINGS.top_k)
+    filter_type = st.selectbox("Filtrer le type", ["Tous", "texte", "tableau", "image"])
+    st.caption(f"Modèle : `{SETTINGS.ollama_model}`")
+
+    st.divider()
+    st.markdown(
+        "MAINTiDOC v1.0 · aucun pilotage d'équipement · "
+        "validation humaine requise pour tout ticket.",
+        unsafe_allow_html=True,
     )
-else:
-    st.sidebar.warning("Aucun index. Cliquez sur « Construire l'index ».")
-
-st.sidebar.header("Paramètres")
-mode = st.sidebar.radio("Mode de réponse", ["Agent (LangChain)", "RAG direct"])
-top_k = st.sidebar.slider("Passages récupérés", 1, 10, SETTINGS.top_k)
-filter_type = st.sidebar.selectbox("Filtrer le type", ["Tous", "texte", "tableau", "image"])
-st.sidebar.caption(f"Modèle : `{SETTINGS.ollama_model}` · Ollama : `{SETTINGS.ollama_host}`")
 
 where = None if filter_type == "Tous" else {"type": filter_type}
+ctx = get_context(SETTINGS)
 
-# ------------------------------------------------------------------ Tabs
+# ------------------------------------------------------------------ KPI
+if ctx:
+    m = ctx.manifest
+    cols = st.columns(4)
+    kpis = [
+        (m["total"], "passages indexés"),
+        (m["text_chunks"], "morceaux de texte"),
+        (m["tables"], "tableaux"),
+        (m["images"], "images"),
+    ]
+    for col, (num, lbl) in zip(cols, kpis):
+        with col:
+            st.markdown(
+                f'<div class="card kpi"><div class="num">{num}</div><div class="lbl">{lbl}</div></div>',
+                unsafe_allow_html=True,
+            )
+    status = (
+        f'<div class="card"><span class="status-ok">● Index prêt</span> '
+        f'· {m["backend"]} · {"CLIP 512-d" if ctx.use_clip else "embeddings texte"}</div>'
+    )
+else:
+    status = '<div class="card"><span class="status-warn">● Aucun index</span> · lancez la construction dans la barre latérale</div>'
+st.markdown(status, unsafe_allow_html=True)
+st.write("")
+
+# ------------------------------------------------------------------ Onglets
 tab_qa, tab_img, tab_corpus = st.tabs(["💬 Question-réponse", "🖼️ Analyse d'image", "📚 Corpus & index"])
 
 
 def show_sources(sources) -> None:
     if not sources:
         return
-    st.markdown("##### Sources consultées")
+    st.markdown('<div class="section-title">📎 Sources consultées</div>', unsafe_allow_html=True)
     for item in sources:
-        # Les sources passent par session_state, donc elles reviennent sous forme
-        # de dicts. Je les remets en SearchHit pour garder les mêmes attributs.
         hit = item if isinstance(item, SearchHit) else SearchHit(
             id=item["id"], content=item["content"], metadata=item["metadata"], score=item["score"]
         )
-        label = f"{hit.ref} {hit.label} · similarité {hit.score:.3f}"
-        with st.expander(label):
-            st.write(hit.content)
-            image_path = hit.metadata.get("image_path")
-            if image_path and Path(image_path).exists():
-                st.image(image_path, caption=f"Image — {hit.label}")
+        typ = hit.metadata.get("type", "texte")
+        head = escape(f"{hit.ref} {hit.label}")
+        body = escape(truncate(hit.content, 420)).replace("\n", "<br>")
+        st.markdown(
+            f'<div class="src {typ}"><div class="src-head"><span class="pill {typ}">{typ}</span> '
+            f'{head}<span class="score">similarité {hit.score:.3f}</span></div>'
+            f'<div class="src-body">{body}</div></div>',
+            unsafe_allow_html=True,
+        )
+        image_path = hit.metadata.get("image_path")
+        if image_path and Path(image_path).exists():
+            st.image(image_path, caption=f"Image — {hit.label}", width=320)
 
 
-def init_history() -> None:
+def answer_question(question: str) -> None:
+    with st.chat_message("user"):
+        st.markdown(question)
+    st.session_state.messages.append({"role": "user", "content": question})
+
+    with st.chat_message("assistant"):
+        with st.spinner("Recherche et génération…"):
+            if mode.startswith("Agent"):
+                result = MaintiDocAgent(ctx).run(question)
+                if result["tool_calls"]:
+                    tools = " → ".join(c.get("tool", "?") for c in result["tool_calls"])
+                    st.caption(f"🧠 Outils utilisés : {tools}")
+            else:
+                result = rag_answer(
+                    question, ctx, top_k=top_k, where=where,
+                    history=[
+                        {"role": m["role"], "content": m["content"]}
+                        for m in st.session_state.messages[:-1]
+                    ],
+                )
+        st.markdown(result["answer"])
+        show_sources(result["sources"])
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": result["answer"],
+        "sources": [
+            {"id": h.id, "content": h.content, "metadata": h.metadata, "score": h.score}
+            for h in result["sources"]
+        ],
+    })
+
+
+EXAMPLES = [
+    "Que dit le document sur le mécanisme d'attention ?",
+    "Quelle est la contribution principale du Transformer ?",
+    "Retrouve le schéma de l'architecture du modèle.",
+]
+
+# -------------------- Onglet 1 : question-réponse --------------------
+with tab_qa:
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-
-# -------------------- Tab 1 : QA --------------------
-with tab_qa:
-    init_history()
     if not ctx:
         st.info("Construisez d'abord l'index depuis la barre latérale.")
     else:
+        st.markdown('<div class="section-title">Essayez une question</div>', unsafe_allow_html=True)
+        chips = st.columns(3)
+        for col, example in zip(chips, EXAMPLES):
+            if col.button(example, use_container_width=True):
+                st.session_state.demo_question = example
+                st.rerun()
+
         for msg in st.session_state.messages:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
                 if msg["role"] == "assistant":
                     show_sources(msg.get("sources", []))
 
-        question = st.chat_input("Posez votre question technique…")
+        pending = st.session_state.pop("demo_question", None)
+        question = st.chat_input("Posez votre question technique…") or pending
         if question:
-            with st.chat_message("user"):
-                st.markdown(question)
-            st.session_state.messages.append({"role": "user", "content": question})
+            answer_question(question)
 
-            with st.chat_message("assistant"):
-                with st.spinner("Recherche et génération…"):
-                    if mode.startswith("Agent"):
-                        agent = MaintiDocAgent(ctx)
-                        result = agent.run(question)
-                        answer = result["answer"]
-                        sources = result["sources"]
-                        if result["tool_calls"]:
-                            st.caption("Outils utilisés : " + ", ".join(
-                                c.get("tool", "?") for c in result["tool_calls"]
-                            ))
-                    else:
-                        result = rag_answer(
-                            question, ctx, top_k=top_k, where=where,
-                            history=[
-                                {"role": m["role"], "content": m["content"]}
-                                for m in st.session_state.messages[:-1]
-                            ],
-                        )
-                        answer = result["answer"]
-                        sources = result["sources"]
-                st.markdown(answer)
-                show_sources(sources)
-            st.session_state.messages.append({
-                "role": "assistant", "content": answer,
-                "sources": [{"id": h.id, "content": h.content, "metadata": h.metadata, "score": h.score} for h in sources],
-            })
-
-
-# -------------------- Tab 2 : Analyse d'image --------------------
+# -------------------- Onglet 2 : analyse d'image --------------------
 with tab_img:
-    st.markdown("Déposez une photographie de panneau/équipement : le système la décrit (VLM si disponible) "
-                "et recherche les images similaires dans le corpus.")
+    st.markdown(
+        '<div class="card"><div class="section-title">🔍 Recherche par photographie</div>'
+        '<div class="hint">Déposez une photo de panneau ou de schéma : le système la décrit '
+        '(VLM si disponible) et retrouve les images similaires du corpus.</div></div>',
+        unsafe_allow_html=True,
+    )
+    st.write("")
     image_file = st.file_uploader("Photographie à analyser", type=["png", "jpg", "jpeg"], key="img_upload")
     if image_file and ctx:
-        img_path = SETTINGS.data_dir / "uploaded_image" + Path(image_file.name).suffix
+        img_path = SETTINGS.data_dir / ("uploaded_image" + Path(image_file.name).suffix)
         img_path.write_bytes(image_file.getvalue())
         col1, col2 = st.columns(2)
         with col1:
+            st.markdown('<div class="card">', unsafe_allow_html=True)
             st.image(str(img_path), caption="Photo transmise")
             with st.spinner("Description…"):
                 description = describe_with_vlm(img_path, SETTINGS) or (
-                    "Pas de VLM configuré (VLM_MODEL). La recherche utilise la similarité CLIP directe."
+                    "Pas de VLM configuré. La recherche utilise directement la similarité CLIP."
                 )
             st.markdown("**Description :** " + description)
+            st.markdown("</div>", unsafe_allow_html=True)
         with col2:
             with st.spinner("Recherche d'images similaires…"):
                 hits = find_similar_images(img_path, ctx.store, ctx.clip, ctx.text_embedder, SETTINGS, top_k=top_k)
             if hits:
+                st.markdown('<div class="section-title">Résultats</div>', unsafe_allow_html=True)
                 for hit in hits:
-                    st.markdown(f"{hit.ref} **{hit.label}** · {hit.score:.3f}")
-                    st.caption(truncate(hit.content, 200))
-                    image_path = hit.metadata.get("image_path")
-                    if image_path and Path(image_path).exists():
-                        st.image(image_path, width=260)
+                    show_sources([hit])
             else:
                 st.info("Aucune image indexée. Construisez l'index avec un PDF contenant des figures.")
     elif not ctx:
         st.info("Construisez d'abord l'index.")
 
-
-# -------------------- Tab 3 : Corpus --------------------
+# -------------------- Onglet 3 : corpus --------------------
 with tab_corpus:
     if ctx:
-        st.subheader("Index construit")
-        st.json(ctx.manifest)
-        st.subheader("Échantillons par type")
+        st.markdown('<div class="section-title">📊 Index construit</div>', unsafe_allow_html=True)
+        cols = st.columns(3)
+        for col, (key, lbl) in zip(cols, [("pdf", "document"), ("backend", "stockage"), ("dim", "dimensions")]):
+            with col:
+                st.markdown(
+                    f'<div class="card kpi"><div class="num" style="font-size:17px">{escape(str(ctx.manifest.get(key)))}</div>'
+                    f'<div class="lbl">{lbl}</div></div>',
+                    unsafe_allow_html=True,
+                )
+        st.write("")
+        st.markdown('<div class="section-title">Échantillons par type</div>', unsafe_allow_html=True)
         for type_ in ["texte", "tableau", "image"]:
-            with st.expander(f"Type : {type_}"):
-                hits = ctx.store.query(ctx.embed_query("maintenance procédure équipement"), top_k=3, where={"type": type_})
+            with st.expander(f"📄 {type_}"):
+                hits = ctx.store.query(
+                    ctx.embed_query("maintenance procédure équipement"), top_k=3, where={"type": type_}
+                )
                 if not hits:
                     st.write("Aucun élément.")
                 for hit in hits:
-                    st.markdown(f"**p.{hit.metadata.get('page')}** — {truncate(hit.content, 350)}")
+                    show_sources([hit])
+        with st.expander("Voir le manifeste brut (JSON)"):
+            st.json(ctx.manifest)
     else:
         st.info("Aucun index pour le moment.")
 
-st.sidebar.markdown("---")
-st.sidebar.caption("MAINTiDOC v1.0 — aucun pilotage d'équipement, validation humaine requise pour tout ticket.")
+st.markdown(
+    '<div class="footer">MAINTiDOC · réponses fondées sur des sources vérifiables · '
+    'aucun diagnostic garanti</div>',
+    unsafe_allow_html=True,
+)
