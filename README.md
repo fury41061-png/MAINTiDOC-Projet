@@ -92,6 +92,17 @@ Je les note ici parce que c'est là que j'ai perdu le plus de temps :
 - **Les images** : PyMuPDF renvoie des tuples pour `get_images(full=True)`, pas des
   dictionnaires. J'ai corrigé après une erreur bête sur `info.get("width")`.
 
+## Lancement depuis VS Code
+
+Le dossier contient un `.vscode/` prêt à l'emploi :
+- `launch.json` : trois configurations de debug (**MAINTiDOC : Streamlit**, **Build index**, **Verify**).
+  Je choisis « MAINTiDOC : Streamlit » et je lance avec **F5** ; l'appli s'ouvre sur `http://localhost:8501`.
+- `tasks.json` : tâches « Install dependencies », « Build index » et « Run Streamlit ».
+- `settings.json` / `extensions.json` : interpréteur Python et extensions recommandées.
+
+Ouvrir le dossier avec `code "project ai"`. En direct :
+`python -m streamlit run app.py --server.port 8501`.
+
 ## Ce que j'ai observé (pas une promesse)
 
 Sur le PDF de démo, l'index fait 234 passages (228 texte, 3 tableaux, 3 images).
