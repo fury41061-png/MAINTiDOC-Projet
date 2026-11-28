@@ -1,0 +1,108 @@
+# MAINTiDOC — rendu de la partie 1
+
+Bon, voilà mon rendu pour la première partie du projet intégrateur. L'idée de départ,
+c'est un assistant pour les techniciens de maintenance : tu lui donnes un manuel, il te
+répond avec le numéro de page en référence. J'ai utilisé `attention is all you need.pdf`
+comme corpus, pas parce que c'est un manuel de maintenance (bon, ça c'est le défaut du
+sujet), mais parce qu'il contient du texte, des tableaux et des figures. Comme ça je
+teste les trois types de contenu en un seul fichier.
+
+La vidéo de présentation du prof est là : https://www.youtube.com/watch?v=Ydf6VYL6jok
+Les supports de cours sont dans le dossier (`Projet IA Générative Multi-Modale.pdf` et
+la feuille de route).
+
+## Ce que j'ai fait, dans l'ordre
+
+Au début je voulais partir sur le truc complet avec le serveur MCP, les tickets et le bot
+Telegram. Puis j'ai relu la feuille de route et j'ai vu que la partie 1 s'arrête au RAG
+agentique multimodal. J'ai donc fait simplement :
+
+1. extraction du PDF (texte + tableaux + images), avec les numéros de page gardés ;
+2. embeddings en local, et indexation des vecteurs dans PGVector (avec repli Chroma) ;
+3. CLIP pour les images, avec une description textuelle indexée à côté ;
+4. un RAG avec Qwen sur Ollama, qui cite ses sources ;
+5. une interface Streamlit pour charger un PDF et poser des questions ;
+6. un agent LangChain qui choisit tout seul entre recherche texte / tableau / image.
+
+## Comment ça tourne
+
+Il faut Python 3.11+ et Ollama. Chez moi j'avais déjà `qwen3:1.7b` en local, donc je
+l'ai gardé plutôt que de télécharger un gros modèle.
+
+```bash
+cd "project ai"
+pip install -r requirements.txt
+ollama pull qwen3:1.7b
+python build_index.py          # construit l'index une première fois
+streamlit run app.py
+```
+
+Si Ollama n'est pas lancé, l'appli le dit et affiche quand même les passages récupérés,
+comme ça on voit si la recherche fonctionne même sans génération.
+
+### La config
+
+J'ai mis un `.env.example` à copier en `.env`. Les trucs utiles à changer :
+`OLLAMA_MODEL`, `STORE_BACKEND` (`auto` par défaut), `PGVECTOR_DSN` et `VLM_MODEL`.
+Je n'ai mis aucune clé en dur dans le code, c'était un des points du sujet.
+
+### PGVector
+
+J'ai bien écrit le code PGVector, et le `docker-compose.yml` pour lancer Postgres avec
+l'extension vector. Mais sur ma machine Docker n'est pas installé, donc concrètement
+l'index a tourné sur Chroma. Le programme essaie PGVector, et s'il ne répond pas dans
+les 3 secondes il passe à Chroma tout seul. C'est un peu dommage mais au moins ça
+tourne partout.
+
+## L'organisation du dossier
+
+```
+app.py            l'interface Streamlit
+build_index.py    script pour construire l'index et tester une récupération
+verify.py         petit contrôle des dépendances et de l'index
+README.md         ce fichier
+JOURNAL.md        mon journal de bord (les étapes et les galères)
+PRESENTATION.md   mes notes pour la vidéo de présentation
+explanation of project.md / .pdf   rapport : explication du projet + glossaire des concepts
+make_report.py    petit script pour régénérer le PDF à partir du .md
+requirements.txt
+.env.example
+docker-compose.yml
+maintidoc/        le code du pipeline
+```
+
+Dans `maintidoc/` : `extraction.py` lit le PDF, `embeddings.py` fait les vecteurs,
+`store.py` gère la base, `images.py` s'occupe des photos, `indexer.py` assemble tout,
+`rag.py` génère la réponse et `agent.py` gère les outils.
+
+## Les galères que j'ai eues
+
+Je les note ici parce que c'est là que j'ai perdu le plus de temps :
+
+- **LlamaIndex et le PDF** : au début je passais par `SimpleDirectoryReader` pour lire
+  le PDF. Ça sortait du charabia (des `0000016662 00000 n`, des bouts d'objets PDF...).
+  J'ai gardé PyMuPDF pour lire le texte réel et LlamaIndex uniquement pour découper en
+  passages. Le résultat est bien plus propre.
+- **CLIP et Transformers 5** : `get_text_features()` ne renvoie plus un tenseur mais un
+  objet avec `pooler_output`. J'ai mis une petite fonction qui gère les deux versions.
+- **La fenêtre CLIP** : elle est limitée à 77 tokens. Avec des passages de 600 tokens,
+  la recherche était mauvaise. J'ai réduit à 60 tokens avec chevauchement de 10.
+- **Windows et l'encodage** : la console en cp1252 plantait sur le `ﬁ` des articles.
+  J'ai forcé l'affichage en UTF-8 dans les scripts.
+- **Les images** : PyMuPDF renvoie des tuples pour `get_images(full=True)`, pas des
+  dictionnaires. J'ai corrigé après une erreur bête sur `info.get("width")`.
+
+## Ce que j'ai observé (pas une promesse)
+
+Sur le PDF de démo, l'index fait 234 passages (228 texte, 3 tableaux, 3 images).
+Une question sur l'architecture du Transformer ramène des passages des pages 2 et 9
+avec une similarité autour de 0,83. Une image extraite du PDF retrouve la même image
+avec une similarité de 1,000. Ce sont juste mes relevés sur ce corpus, pas des
+performances garanties.
+
+## Ce qui reste à faire
+
+L'historique des interventions via MCP, la préparation des tickets et l'approbation
+humaine, c'est l'étape 3. Le bot Telegram/Discord et le déploiement, c'est l'étape 4.
+Je ne les ai pas mis là pour garder un rendu cohérent avec ce qui était demandé dans
+la première partie.

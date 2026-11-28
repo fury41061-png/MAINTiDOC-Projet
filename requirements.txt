@@ -1,0 +1,29 @@
+# MAINTiDOC — Partie 1 : RAG multimodal agentique (100 % open source)
+# Installation : pip install -r requirements.txt
+
+# Interface et socle
+streamlit>=1.40
+python-dotenv>=1.0
+pydantic>=2.0
+httpx>=0.27
+pillow>=10.0
+
+# PDF : LlamaIndex (texte) + PyMuPDF (tableaux/images) + pypdf (repli)
+llama-index-core>=0.12
+pymupdf>=1.23
+pypdf>=5.0
+
+# Embeddings locaux : Sentence-Transformers (texte) + CLIP (images)
+torch>=2.0
+transformers>=4.40
+sentence-transformers>=3.0
+
+# Stockage vectoriel : PGVector cible, Chroma en repli local
+psycopg[binary]>=3.1
+pgvector>=0.2
+chromadb>=1.0
+
+# Génération et orchestration : Qwen via Ollama + LangChain
+ollama>=0.4
+langchain>=0.3
+langchain-ollama>=0.3
