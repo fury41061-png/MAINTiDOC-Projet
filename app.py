@@ -99,6 +99,18 @@ st.markdown(
     [data-testid="stSidebar"]{background:var(--paper) !important;border-right:1px solid var(--line);}
     [data-testid="stSidebar"] h2,[data-testid="stSidebar"] h3{font-size:13px;text-transform:uppercase;
         letter-spacing:.08em;color:var(--muted) !important;font-weight:600;}
+    /* Libelles explicites et controles clairs dans la barre laterale */
+    .field-label{font-size:11px;font-weight:700;color:var(--ink);letter-spacing:.02em;margin:8px 0 2px;}
+    [data-testid="stSidebar"] label,[data-testid="stSidebar"] .stRadio label,
+    [data-testid="stSidebar"] .stSlider label,[data-testid="stSidebar"] .stSelectbox label{
+        color:var(--ink) !important;visibility:visible !important;}
+    [data-testid="stSidebar"] [data-baseweb="select"] > div{
+        background:var(--surface) !important;border:1px solid var(--line) !important;}
+    [data-testid="stSidebar"] [data-baseweb="select"] span{color:var(--ink) !important;}
+    [data-testid="stSidebar"] [data-baseweb="radio"] [aria-checked="true"]{
+        background-color:var(--teal) !important;border-color:var(--teal) !important;}
+    [data-testid="stSidebar"] .stSlider [data-testid="stThumbValue"]{color:var(--teal) !important;}
+    [data-testid="stSidebar"] .stSlider [role="slider"]{color:var(--teal) !important;}
     .foot{margin-top:26px;border-top:1px solid var(--line);padding-top:12px;text-align:center;
           font-size:10.5px;color:var(--muted);}
     </style>
@@ -151,9 +163,12 @@ with st.sidebar:
                 st.error(f"Échec : {exc}")
 
     st.markdown("### Réglages")
-    mode = st.radio("Mode", ["Agent (LangChain)", "RAG direct"])
-    top_k = st.slider("Passages récupérés", 1, 10, SETTINGS.top_k)
-    filter_type = st.selectbox("Type de source", ["Tous", "texte", "tableau", "image"])
+    st.markdown('<div class="field-label">Mode de réponse</div>', unsafe_allow_html=True)
+    mode = st.radio("Mode", ["Agent (LangChain)", "RAG direct"], label_visibility="collapsed")
+    st.markdown('<div class="field-label">Passages récupérés</div>', unsafe_allow_html=True)
+    top_k = st.slider("Passages récupérés", 1, 10, SETTINGS.top_k, label_visibility="collapsed")
+    st.markdown('<div class="field-label">Type de source</div>', unsafe_allow_html=True)
+    filter_type = st.selectbox("Type de source", ["Tous", "texte", "tableau", "image"], label_visibility="collapsed")
     st.caption(f"{SETTINGS.ollama_model} · {SETTINGS.ollama_host}")
     if st.button("Tester le modèle local", use_container_width=True):
         with st.spinner("Connexion…"):
