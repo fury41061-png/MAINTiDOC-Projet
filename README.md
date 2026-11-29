@@ -91,7 +91,10 @@ turquoise, réponse en premier plan). Elle est organisée ainsi :
   des cartes de sources en dessous ;
 - un bouton « Tester le modèle local » pour vérifier qu'Ollama répond.
 
-Les modèles ne se chargent qu'au moment d'une demande : l'interface apparaît tout de suite.
+Les modèles se chargent en arrière-plan dès l'ouverture de la page : l'interface apparaît
+tout de suite et la première question n'a pas à attendre le chargement de CLIP. La génération
+reste limitée (3 passages, 220 tokens) parce que Qwen tourne sur CPU : environ 25 s par
+réponse sur cette machine, ce qui est une observation et pas une garantie.
 
 ## Les galères que j'ai eues
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -203,11 +204,26 @@ else:
     st.markdown('<p class="hint"><span class="warn">●</span> Aucun index — cliquez sur « Construire l\'index ».</p>', unsafe_allow_html=True)
 
 
-@st.cache_resource(show_spinner="Chargement du moteur…")
+@st.cache_resource(show_spinner="Préparation du moteur…")
 def load_context():
     from maintidoc.indexer import get_context
 
     return get_context(SETTINGS)
+
+
+def _warm_engine() -> None:
+    """Charge les modèles en arrière-plan pendant que l'utilisateur lit la page."""
+    try:
+        from maintidoc.indexer import get_context
+
+        get_context(SETTINGS)
+    except Exception:
+        pass
+
+
+if "engine_warm" not in st.session_state:
+    st.session_state.engine_warm = True
+    threading.Thread(target=_warm_engine, daemon=True).start()
 
 
 def queue_question() -> None:

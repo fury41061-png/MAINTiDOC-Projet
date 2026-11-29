@@ -50,7 +50,7 @@ def build_context(hits: list[SearchHit]) -> str:
         blocks.append(
             f"[S{hit.metadata.get('_rank')}] {hit.label}\n"
             f"Type : {hit.metadata.get('type')} | similarité : {hit.score:.3f}\n"
-            f"{hit.content}"
+            f"{truncate(hit.content, 350)}"
         )
     return "\n\n---\n\n".join(blocks)
 
@@ -96,6 +96,26 @@ def generate(prompt: str, settings: Settings) -> str:
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
     ]
+    # Client natif d'abord : il permet de limiter la génération et de désactiver
+    # le raisonnement interne de Qwen3, ce qui divise le temps de réponse.
+    try:
+        import ollama
+
+        response = ollama.chat(
+            model=settings.ollama_model,
+            messages=messages,
+            think=False,
+            options={
+                "temperature": settings.temperature,
+                "num_predict": 220,
+                "num_ctx": 1536,
+            },
+        )
+        content = response.get("message", {}).get("content", "").strip()
+        if content:
+            return content
+    except Exception:
+        pass
     try:
         from langchain_ollama import ChatOllama
         from langchain_core.messages import HumanMessage, SystemMessage

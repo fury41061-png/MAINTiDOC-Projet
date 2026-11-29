@@ -6,6 +6,7 @@ avec les infos utiles (combien de passages, quelle base, quel modèle...).
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ class IndexContext:
 
 
 _CONTEXT_CACHE: dict[tuple, IndexContext] = {}
+_CONTEXT_LOCK = threading.Lock()
 
 
 def _cache_key(settings: Settings) -> tuple:
@@ -56,17 +58,22 @@ def get_context(settings: Settings | None = None) -> IndexContext | None:
     if key in _CONTEXT_CACHE:
         return _CONTEXT_CACHE[key]
 
-    manifest = read_json(manifest_path)
-    dim = int(manifest["dim"])
-    use_clip = bool(manifest["use_clip"])
-    text_embedder, clip = build_embedders(settings)
-    if use_clip and not clip.available:
-        # L'index a été fait avec CLIP, je ne peux pas le lire avec un autre modèle.
-        return None
-    store = get_store(settings, dim)
-    ctx = IndexContext(store, text_embedder, clip, use_clip, manifest, settings)
-    _CONTEXT_CACHE[key] = ctx
-    return ctx
+    # Le pré-chauffage et la première question peuvent arriver en même temps :
+    # on verrouille pour ne charger les modèles qu'une seule fois.
+    with _CONTEXT_LOCK:
+        if key in _CONTEXT_CACHE:
+            return _CONTEXT_CACHE[key]
+        manifest = read_json(manifest_path)
+        dim = int(manifest["dim"])
+        use_clip = bool(manifest["use_clip"])
+        text_embedder, clip = build_embedders(settings)
+        if use_clip and not clip.available:
+            # L'index a été fait avec CLIP, je ne peux pas le lire avec un autre modèle.
+            return None
+        store = get_store(settings, dim)
+        ctx = IndexContext(store, text_embedder, clip, use_clip, manifest, settings)
+        _CONTEXT_CACHE[key] = ctx
+        return ctx
 
 
 def build_index(settings: Settings | None = None, pdf_path: Path | None = None) -> dict[str, Any]:

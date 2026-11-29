@@ -15,6 +15,17 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
+# Les modèles sont déjà en cache sur cette machine : éviter l'aller-retour vers
+# Hugging Face au premier chargement (de ~100 s à ~25 s).
+if not os.getenv("HF_HUB_OFFLINE"):
+    hf_cache = Path.home() / ".cache" / "huggingface" / "hub"
+    if hf_cache.exists():
+        cached = {p.name for p in hf_cache.iterdir()}
+        if any("clip-vit-base-patch32" in n for n in cached) and any(
+            "paraphrase-multilingual-MiniLM-L12-v2" in n for n in cached
+        ):
+            os.environ["HF_HUB_OFFLINE"] = "1"
+
 
 def _int(name: str, default: int) -> int:
     try:
@@ -69,7 +80,7 @@ class Settings:
     temperature: float = field(default_factory=lambda: float(os.getenv("TEMPERATURE", "0.1")))
 
     # --- Recherche ------------------------------------------------------
-    top_k: int = field(default_factory=lambda: _int("TOP_K", 5))
+    top_k: int = field(default_factory=lambda: _int("TOP_K", 3))
     max_images: int = field(default_factory=lambda: _int("MAX_IMAGES", 3))
 
     # --- Droits d'accès ------------------------------------------------

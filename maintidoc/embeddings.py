@@ -107,12 +107,47 @@ class UnavailableCLIP:
         return []
 
 
-def build_embedders(settings: Settings) -> tuple[TextEmbedder, CLIPEmbedder | UnavailableCLIP]:
-    text = TextEmbedder(settings.embed_model)
+class LazyTextEmbedder:
+    """Charge Sentence-Transformers seulement si on en a vraiment besoin.
+
+    Quand CLIP est disponible, les requêtes sont encodées par CLIP : inutile de
+    perdre du temps à charger un second modèle au démarrage.
+    """
+
+    def __init__(self, model_name: str):
+        self.model_name = model_name
+        self._model = None
+        self.dim = 384
+
+    def _get(self):
+        if self._model is None:
+            from sentence_transformers import SentenceTransformer
+
+            self._model = SentenceTransformer(self.model_name)
+            dim_fn = getattr(self._model, "get_embedding_dimension", None) or self._model.get_sentence_embedding_dimension
+            self.dim = int(dim_fn() or 384)
+        return self._model
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        vectors = self._get().encode(
+            texts, batch_size=32, convert_to_numpy=True, show_progress_bar=False, normalize_embeddings=True
+        )
+        return _normalize(np.asarray(vectors, dtype=np.float32)).tolist()
+
+    def embed_one(self, text: str) -> list[float]:
+        return self.embed([text])[0]
+
+
+def build_embedders(settings: Settings, lazy_text: bool = True) -> tuple[TextEmbedder | LazyTextEmbedder, CLIPEmbedder | UnavailableCLIP]:
     clip = UnavailableCLIP("CLIP désactivé")
     if settings.use_clip:
         try:
             clip = CLIPEmbedder(settings.clip_model)
         except Exception as exc:  # modèle pas téléchargé ou pas de réseau
             clip = UnavailableCLIP(f"CLIP indisponible ({type(exc).__name__} : {exc})")
+
+    # Si CLIP marche, on ne charge pas Sentence-Transformers tout de suite.
+    text = LazyTextEmbedder(settings.embed_model) if (clip.available and lazy_text) else TextEmbedder(settings.embed_model)
     return text, clip
