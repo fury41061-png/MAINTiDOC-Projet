@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="MAINTiDOC">
+  <style>
+    .ring{transform-origin:36px 36px;animation:logo-spin 9s linear infinite}
+    .scan{animation:logo-scan 3.2s ease-in-out infinite}
+    .dot{transform-origin:49px 49px;animation:logo-pulse 2.4s ease-in-out infinite}
+    @keyframes logo-spin{to{transform:rotate(360deg)}}
+    @keyframes logo-scan{0%,100%{transform:translateY(0);opacity:0}20%{opacity:.9}80%{opacity:.9}100%{transform:translateY(24px);opacity:0}}
+    @keyframes logo-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.7);opacity:.55}}
+  </style>
+  <circle class="ring" cx="36" cy="36" r="32" fill="none" stroke="#20808d" stroke-width="1.5"
+          stroke-dasharray="4 9" opacity=".45"/>
+  <rect x="8" y="8" width="56" height="56" rx="17" fill="#eaf4f5" stroke="#20808d" stroke-width="2"/>
+  <path d="M22 18h18l10 10v27H22z" fill="#ffffff" stroke="#121516" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M40 18v10h10" fill="none" stroke="#121516" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M28 34h15M28 40h12M28 46h9" stroke="#20808d" stroke-width="2.4" stroke-linecap="round"/>
+  <g class="scan"><path d="M27 31h16" stroke="#20808d" stroke-width="2.5" stroke-linecap="round" opacity=".7"/></g>
+  <circle class="dot" cx="49" cy="49" r="6" fill="#20808d"/>
+  <path d="M53 53l6 6" stroke="#20808d" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

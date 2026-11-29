@@ -44,9 +44,23 @@ st.markdown(
     .slide{animation:slideIn .35s ease both;}
     .pulse{display:inline-block;animation:breathe 2.2s ease-in-out infinite;}
 
+    /* Logo anime */
+    @keyframes logo-spin{to{transform:rotate(360deg)}}
+    @keyframes logo-scan{0%,100%{transform:translateY(0);opacity:0}20%,80%{opacity:.9}100%{transform:translateY(24px);opacity:0}}
+    @keyframes logo-dot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.65);opacity:.5}}
+    @keyframes logo-in{from{opacity:0;transform:scale(.82) rotate(-12deg)}to{opacity:1;transform:none}}
+    .brandlogo{width:56px;height:56px;flex:0 0 56px;animation:logo-in .7s cubic-bezier(.2,.8,.3,1) both;
+               transition:transform .25s ease;}
+    .brandlogo:hover{transform:rotate(-6deg) scale(1.06)}
+    .brandlogo svg{width:100%;height:100%;overflow:visible}
+    .brandlogo .ring{transform-origin:36px 36px;animation:logo-spin 9s linear infinite}
+    .brandlogo .scan{animation:logo-scan 3.2s ease-in-out infinite}
+    .brandlogo .dot{transform-origin:49px 49px;animation:logo-dot 2.4s ease-in-out infinite}
+
     /* Haut de page */
-    .topbar{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);
+    .topbar{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);
             padding-bottom:12px;margin-bottom:20px;}
+    .brand{display:flex;align-items:center;gap:13px;}
     .wordmark{font-size:27px;font-weight:600;letter-spacing:-.03em;color:var(--ink);}
     .wordmark span{color:var(--teal);}
     .tagline{font-size:11.5px;color:var(--muted);}
@@ -106,11 +120,18 @@ st.markdown(
 SETTINGS = get_settings()
 SETTINGS.ensure_dirs()
 
+ASSETS = Path(__file__).resolve().parent / "assets"
+LOGO_SVG = (ASSETS / "logo-animated.svg").read_text(encoding="utf-8")
+MARK_SVG = (ASSETS / "logo-mark.svg").read_text(encoding="utf-8")
+
 st.markdown(
-    """
+    f"""
     <div class="topbar">
-      <div><div class="wordmark">mainti<span>doc</span></div>
-      <div class="tagline">Assistant documentaire pour techniciens de maintenance · réponses sourcées</div></div>
+      <div class="brand">
+        <div class="brandlogo">{LOGO_SVG}</div>
+        <div><div class="wordmark">mainti<span>doc</span></div>
+        <div class="tagline">Assistant documentaire pour techniciens de maintenance · réponses sourcées</div></div>
+      </div>
       <div class="tagline"><span class="pulse" style="color:var(--teal)">●</span> Qwen 1.7B · local</div>
     </div>
     """,
@@ -119,6 +140,10 @@ st.markdown(
 
 # ------------------------------------------------------------------ Sidebar
 with st.sidebar:
+    st.markdown(
+        f'<div style="width:40px;height:40px;margin:2px 0 4px 2px">{MARK_SVG}</div>',
+        unsafe_allow_html=True,
+    )
     st.markdown("### Corpus")
     uploaded = st.file_uploader("Déposer un PDF", type=["pdf"])
     active_pdf = SETTINGS.data_dir / "uploaded.pdf" if uploaded is not None else SETTINGS.pdf_path

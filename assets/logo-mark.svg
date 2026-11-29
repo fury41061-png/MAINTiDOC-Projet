@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MAINTiDOC">
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="#eaf4f5" stroke="#20808d" stroke-width="2"/>
+  <path d="M20 15h17l9 9v25H20z" fill="#ffffff" stroke="#121516" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M37 15v9h9" fill="none" stroke="#121516" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M26 31h14M26 37h12M26 43h9" stroke="#20808d" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="45" cy="45" r="7" fill="#ffffff" stroke="#20808d" stroke-width="2"/>
+  <path d="M50 50l5 5" stroke="#20808d" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

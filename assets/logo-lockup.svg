@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" width="320" height="72" role="img" aria-label="MAINTiDOC">
+  <rect x="3" y="7" width="58" height="58" rx="16" fill="#eaf4f5" stroke="#20808d" stroke-width="2"/>
+  <path d="M20 19h17l9 9v25H20z" fill="#ffffff" stroke="#121516" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M37 19v9h9" fill="none" stroke="#121516" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M26 35h14M26 41h12M26 47h9" stroke="#20808d" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="45" cy="49" r="6" fill="#ffffff" stroke="#20808d" stroke-width="2"/>
+  <path d="M49.5 53.5l5 5" stroke="#20808d" stroke-width="2.4" stroke-linecap="round"/>
+  <text x="76" y="49" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="34" font-weight="600"
+        letter-spacing="-1" fill="#121516">mainti<tspan fill="#20808d">doc</tspan></text>
+  <text x="77" y="64" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5"
+        letter-spacing="1.4" fill="#5f6567">ASSISTANT DOCUMENTAIRE</text>
+</svg>
