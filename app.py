@@ -1,7 +1,8 @@
-"""MAINTiDOC — interface inspiree du systeme Perplexity.
+"""MAINTiDOC — structure en espace de travail.
 
-Papier chaud, encre noire, un seul accent turquoise, reponse en premier plan,
-citations integrees et cartes de sources discretes.
+Mêmes couleurs que la version precedente. Nouvelle structure :
+composeur en haut, navigation verticale a gauche, contenu a droite.
+Animations discretes : apparition du contenu, cartes en cascade, point de statut.
 
 Lancement : streamlit run app.py
 """
@@ -21,7 +22,7 @@ from maintidoc.utils import SearchHit, read_json, truncate
 
 st.set_page_config(page_title="MAINTiDOC — assistant documentaire", page_icon="🧰", layout="wide")
 
-# ------------------------------------------------------------------ Style (reference : Perplexity)
+# ------------------------------------------------------------------ Style (couleurs inchangées)
 st.markdown(
     """
     <style>
@@ -31,62 +32,72 @@ st.markdown(
       --teal-pale:#eaf4f5;
     }
     html,body,[class*="css"]{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;}
-    .block-container{max-width:1180px;padding-top:2.2rem;padding-bottom:3rem;}
+    .block-container{max-width:1240px;padding-top:1.8rem;padding-bottom:3rem;}
     .stApp{background:var(--paper);}
     h1,h2,h3,h4{color:var(--ink);font-weight:600;letter-spacing:-.01em;}
 
-    /* Bandeau sobre : mot a mot */
+    /* Animations */
+    @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+    @keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+    @keyframes breathe{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+    .fade{animation:fadeUp .42s cubic-bezier(.2,.7,.3,1) both;}
+    .slide{animation:slideIn .35s ease both;}
+    .pulse{display:inline-block;animation:breathe 2.2s ease-in-out infinite;}
+
+    /* Haut de page */
     .topbar{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);
-            padding-bottom:14px;margin-bottom:22px;}
-    .wordmark{font-size:30px;font-weight:600;letter-spacing:-.03em;color:var(--ink);}
+            padding-bottom:12px;margin-bottom:20px;}
+    .wordmark{font-size:27px;font-weight:600;letter-spacing:-.03em;color:var(--ink);}
     .wordmark span{color:var(--teal);}
-    .tagline{font-size:12px;color:var(--muted);letter-spacing:.01em;}
+    .tagline{font-size:11.5px;color:var(--muted);}
+    .composer{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+              box-shadow:0 1px 3px rgba(18,21,22,.04);animation:fadeUp .5s ease both;}
+    .composer-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:8px;}
 
-    /* Composer */
-    .ask{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;
-         box-shadow:0 1px 2px rgba(18,21,22,.03);}
-    .ask-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:8px;}
+    /* Navigation verticale */
+    .nav{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;
+         animation:slideIn .4s ease both;}
+    .nav .item{padding:10px 12px;border-radius:8px;font-size:13px;color:var(--muted);margin:2px 0;}
+    .nav .item.on{background:var(--teal-pale);color:var(--teal-deep);font-weight:600;}
 
-    /* Reponse */
-    .question{font-size:20px;font-weight:600;line-height:1.35;color:var(--ink);margin:26px 0 12px;}
+    /* Contenu */
+    .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;
+           animation:fadeUp .45s ease both;min-height:280px;}
+    .question{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink);margin:0 0 14px;}
     .answer{font-size:15px;line-height:1.7;color:var(--ink);max-width:68ch;}
-    .answer sup{color:var(--teal);font-weight:600;font-size:11px;margin-left:2px;vertical-align:super;}
-    .meta{font-size:11px;color:var(--muted);margin-top:12px;}
+    .answer sup{color:var(--teal);font-weight:600;font-size:11px;vertical-align:super;margin-left:2px;}
+    .divider{height:1px;background:var(--line);margin:20px 0;}
     .rail-title{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin-bottom:10px;}
-
-    /* Cartes de source */
-    .src{display:flex;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:9px;
-         padding:10px 11px;margin-bottom:8px;}
-    .src .num{width:20px;height:20px;flex:0 0 20px;border-radius:6px;background:var(--teal-pale);color:var(--teal);
-              font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;}
-    .src .body{flex:1;min-width:0;}
-    .src .dom{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
-    .src .snip{font-size:11.5px;color:var(--ink);line-height:1.45;margin-top:3px;}
-
-    /* Chips */
-    .chip{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:999px;
-          padding:5px 11px;font-size:11.5px;color:var(--muted);margin:0 6px 6px 0;}
-    .chip b{color:var(--teal);font-weight:700;}
-
-    /* Divers */
-    .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 15px;}
     .hint{font-size:12px;color:var(--muted);line-height:1.65;}
     .ok{color:var(--teal);font-weight:600;font-size:11.5px;}
     .warn{color:#9b6c22;font-weight:600;font-size:11.5px;}
-    .ticket{background:#fffaf1;border:1px dashed #c9b28a;border-radius:10px;padding:14px;font-size:12.5px;line-height:1.6;}
-    .foot{margin-top:30px;border-top:1px solid var(--line);padding-top:12px;text-align:center;
-          font-size:10.5px;color:var(--muted);}
-    .stTabs [data-baseweb="tab-list"]{border-bottom:1px solid var(--line);gap:18px;background:none;padding:0;}
-    .stTabs [data-baseweb="tab"]{background:none !important;border-radius:0 !important;padding:8px 2px 10px !important;
-        font-size:13px;color:var(--muted);border-bottom:2px solid transparent;}
-    .stTabs [aria-selected="true"]{color:var(--teal) !important;border-bottom-color:var(--teal) !important;box-shadow:none !important;}
-    .stButton>button{border-radius:9px;font-size:12.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);}
+
+    /* Cartes de source en grille */
+    .src{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:11px 12px;
+         animation:fadeUp .4s ease both;transition:transform .18s ease,border-color .18s ease;}
+    .src:hover{transform:translateY(-2px);border-color:var(--teal);}
+    .src .num{width:20px;height:20px;border-radius:6px;background:var(--teal-pale);color:var(--teal);
+              font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:6px;}
+    .src .dom{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+    .src .snip{font-size:11.5px;color:var(--ink);line-height:1.45;margin-top:3px;}
+    .chip{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:999px;
+          padding:5px 11px;font-size:11.5px;color:var(--muted);margin:0 6px 6px 0;}
+    .chip b{color:var(--teal);}
+    .ticket{background:#fffaf1;border:1px dashed #c9b28a;border-radius:10px;padding:14px;font-size:12.5px;line-height:1.6;
+            animation:fadeUp .4s ease both;}
+
+    /* Controles */
+    .stButton>button{border-radius:8px;font-size:12.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+                     transition:transform .15s ease,box-shadow .15s ease;}
+    .stButton>button:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(18,21,22,.07);}
     .stButton>button[kind="primary"]{background:var(--teal) !important;color:#fff !important;border:none !important;}
     .stTextInput>div>div>input{border-radius:10px;border-color:var(--line);background:var(--surface);font-size:14px;}
     .stTextInput>div>div>input:focus{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-pale);}
     [data-testid="stSidebar"]{background:var(--paper) !important;border-right:1px solid var(--line);}
     [data-testid="stSidebar"] h2,[data-testid="stSidebar"] h3{font-size:13px;text-transform:uppercase;
         letter-spacing:.08em;color:var(--muted) !important;font-weight:600;}
+    .foot{margin-top:26px;border-top:1px solid var(--line);padding-top:12px;text-align:center;
+          font-size:10.5px;color:var(--muted);}
     </style>
     """,
     unsafe_allow_html=True,
@@ -100,7 +111,7 @@ st.markdown(
     <div class="topbar">
       <div><div class="wordmark">mainti<span>doc</span></div>
       <div class="tagline">Assistant documentaire pour techniciens de maintenance · réponses sourcées</div></div>
-      <div class="tagline">Qwen 1.7B · local</div>
+      <div class="tagline"><span class="pulse" style="color:var(--teal)">●</span> Qwen 1.7B · local</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -130,7 +141,6 @@ with st.sidebar:
     top_k = st.slider("Passages récupérés", 1, 10, SETTINGS.top_k)
     filter_type = st.selectbox("Type de source", ["Tous", "texte", "tableau", "image"])
     st.caption(f"{SETTINGS.ollama_model} · {SETTINGS.ollama_host}")
-
     if st.button("Tester le modèle local", use_container_width=True):
         with st.spinner("Connexion…"):
             try:
@@ -152,7 +162,7 @@ manifest = read_json(manifest_path) if manifest_path.exists() else None
 
 if manifest:
     st.markdown(
-        f'<p class="hint"><span class="ok">●</span> {manifest["total"]} passages · '
+        f'<p class="hint"><span class="ok pulse">●</span> {manifest["total"]} passages · '
         f'{manifest["text_chunks"]} textes · {manifest["tables"]} tableaux · {manifest["images"]} images '
         f'· {manifest["backend"]} · {escape(str(manifest["pdf"]))}</p>',
         unsafe_allow_html=True,
@@ -173,88 +183,107 @@ def queue_question() -> None:
     if value:
         st.session_state.to_ask = value
         st.session_state.chat_box = ""
+        st.session_state.section = "Question"
 
 
 def render_citations(text: str) -> str:
-    """Transforme [S1] en exposition turquoise, comme une citation inline."""
     safe = escape(text)
     return re.sub(r"\[S(\d+)\]", lambda m: f"<sup>{m.group(1)}</sup>", safe)
 
 
-def source_rail(sources) -> None:
+def source_grid(sources) -> None:
     if not sources:
         return
     st.markdown('<div class="rail-title">Sources</div>', unsafe_allow_html=True)
-    for rank, item in enumerate(sources, start=1):
+    cols = st.columns(2)
+    for i, item in enumerate(sources):
         hit = item if isinstance(item, SearchHit) else SearchHit(
             id=item["id"], content=item["content"], metadata=item["metadata"], score=item["score"]
         )
-        hit.metadata.setdefault("_rank", rank)
-        domain = f"{hit.metadata.get('type','texte')} · p.{hit.metadata.get('page','?')}"
-        st.markdown(
-            f'<div class="src"><div class="num">{rank}</div><div class="body">'
-            f'<div class="dom">{escape(domain)} · {hit.score:.3f}</div>'
-            f'<div class="snip">{escape(truncate(hit.content, 150)).replace(chr(10), " ")}</div>'
-            f"</div></div>",
-            unsafe_allow_html=True,
-        )
-        image_path = hit.metadata.get("image_path")
-        if image_path and Path(image_path).exists():
-            st.image(image_path, width=210)
+        hit.metadata.setdefault("_rank", i + 1)
+        with cols[i % 2]:
+            domain = f"{hit.metadata.get('type','texte')} · p.{hit.metadata.get('page','?')} · {hit.score:.3f}"
+            st.markdown(
+                f'<div class="src" style="animation-delay:{i*70}ms"><div class="num">{i+1}</div>'
+                f'<div class="dom">{escape(domain)}</div>'
+                f'<div class="snip">{escape(truncate(hit.content, 145)).replace(chr(10), " ")}</div></div>',
+                unsafe_allow_html=True,
+            )
+            image_path = hit.metadata.get("image_path")
+            if image_path and Path(image_path).exists():
+                st.image(image_path, width=190)
 
 
-tab_chat, tab_img, tab_ticket, tab_corpus = st.tabs(["Question", "Image", "Historique & tickets", "Corpus"])
+SECTIONS = ["Question", "Image", "Tickets", "Corpus"]
+if "section" not in st.session_state:
+    st.session_state.section = "Question"
 
-# ------------------------------------------------------------------ Question
-with tab_chat:
-    if not manifest:
-        st.info("Construisez d'abord l'index depuis la barre latérale.")
-    else:
+# ------------------------------------------------------------------ Composeur (toujours en haut)
+st.markdown('<div class="composer-label">Poser une question au corpus</div>', unsafe_allow_html=True)
+st.text_input(
+    "Question", key="chat_box",
+    placeholder="Ex. : Selon le document, que signifie ce voyant orange ?",
+    label_visibility="collapsed",
+)
+st.button("Envoyer", type="primary", on_click=queue_question)
+st.write("")
+
+# ------------------------------------------------------------------ Navigation + contenu
+nav_col, content_col = st.columns([1.7, 8.3], gap="large")
+
+with nav_col:
+    st.markdown('<div class="rail-title">Navigation</div>', unsafe_allow_html=True)
+    for section in SECTIONS:
+        active = st.session_state.section == section
+        if st.button(("● " if active else "○ ") + section, key="nav_" + section, use_container_width=True):
+            st.session_state.section = section
+
+with content_col:
+    pending = st.session_state.pop("to_ask", None)
+    if pending and manifest:
         if "messages" not in st.session_state:
             st.session_state.messages = []
+        st.session_state.messages.append({"role": "user", "content": pending})
+        ctx = load_context()
+        with st.spinner("Recherche et rédaction…"):
+            if mode.startswith("Agent"):
+                from maintidoc.agent import MaintiDocAgent
 
-        st.markdown('<div class="rail-title">Posez votre question</div>', unsafe_allow_html=True)
-        st.text_input(
-            "Question", key="chat_box",
-            placeholder="Ex. : Selon le document, que signifie ce voyant orange ?",
-            label_visibility="collapsed",
-        )
-        st.button("Envoyer", type="primary", on_click=queue_question)
-
-        st.write("")
-        for example in [
-            "Que dit le document sur le mécanisme d'attention ?",
-            "Contribution principale du Transformer ?",
-        ]:
-            if st.button("💡 " + example, key="ex_" + example[:10]):
-                st.session_state.to_ask = example
-
-        pending = st.session_state.pop("to_ask", None)
-        if pending:
-            st.session_state.messages.append({"role": "user", "content": pending})
-            ctx = load_context()
-            with st.spinner("Recherche et rédaction…"):
-                if mode.startswith("Agent"):
-                    from maintidoc.agent import MaintiDocAgent
-
-                    result = MaintiDocAgent(ctx).run(pending)
-                    if result["tool_calls"]:
-                        st.caption("Outils : " + " → ".join(c.get("tool", "?") for c in result["tool_calls"]))
-                else:
-                    from maintidoc.rag import rag_answer
-
-                    result = rag_answer(pending, ctx, top_k=top_k, where=where)
-            st.session_state.messages.append(
-                {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
-            )
-
-        for msg in st.session_state.messages:
-            if msg["role"] == "user":
-                st.markdown(f'<div class="question">{escape(msg["content"])}</div>', unsafe_allow_html=True)
+                result = MaintiDocAgent(ctx).run(pending)
+                if result["tool_calls"]:
+                    st.caption("Outils : " + " → ".join(c.get("tool", "?") for c in result["tool_calls"]))
             else:
-                answer_col, rail_col = st.columns([3, 1], gap="large")
-                with answer_col:
-                    st.markdown(f'<div class="answer">{render_citations(msg["content"])}</div>', unsafe_allow_html=True)
+                from maintidoc.rag import rag_answer
+
+                result = rag_answer(pending, ctx, top_k=top_k, where=where)
+        st.session_state.messages.append({"role": "assistant", "content": result["answer"], "sources": result["sources"]})
+
+    section = st.session_state.section
+
+    if section == "Question":
+        st.markdown(f'<div class="rail-title">{len(st.session_state.get("messages", []))//2} échange(s)</div>', unsafe_allow_html=True)
+        if not manifest:
+            st.info("Construisez d'abord l'index depuis la barre latérale.")
+        elif not st.session_state.get("messages"):
+            st.markdown(
+                '<div class="hint fade">Le corpus est prêt. Posez une question ci-dessus : la réponse '
+                'sera rédigée par Qwen en local, avec ses références de page. '
+                'Exemple : « Que signifie le voyant orange ? Consulte les interventions et prépare un ticket. »</div>',
+                unsafe_allow_html=True,
+            )
+            for example in [
+                "Que dit le document sur le mécanisme d'attention ?",
+                "Contribution principale du Transformer ?",
+            ]:
+                if st.button("💡 " + example, key="ex_" + example[:10]):
+                    st.session_state.to_ask = example
+                    st.session_state.section = "Question"
+        else:
+            for msg in st.session_state.messages:
+                if msg["role"] == "user":
+                    st.markdown(f'<div class="question fade">{escape(msg["content"])}</div>', unsafe_allow_html=True)
+                else:
+                    st.markdown(f'<div class="answer fade">{render_citations(msg["content"])}</div>', unsafe_allow_html=True)
                     chips = "".join(
                         '<span class="chip"><b>[S{}]</b> {} · p.{}</span>'.format(
                             h.metadata.get("_rank", i + 1),
@@ -264,104 +293,104 @@ with tab_chat:
                         for i, h in enumerate(msg.get("sources", []))
                     )
                     st.markdown(chips, unsafe_allow_html=True)
-                    st.markdown(f'<div class="meta">Généré par {escape(SETTINGS.ollama_model)} · local</div>', unsafe_allow_html=True)
-                with rail_col:
-                    source_rail(msg.get("sources", []))
-
-        if st.session_state.messages:
+                    st.markdown(f'<div class="hint">Généré par {escape(SETTINGS.ollama_model)} · local</div>', unsafe_allow_html=True)
+                    st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
+                    source_grid(msg.get("sources", []))
             if st.button("Effacer la conversation"):
                 st.session_state.messages = []
 
-# ------------------------------------------------------------------ Image
-with tab_img:
-    st.markdown('<p class="hint">Déposez une photographie de panneau ou de schéma. CLIP retrouvera les figures similaires du corpus.</p>', unsafe_allow_html=True)
-    image_file = st.file_uploader("Photographie", type=["png", "jpg", "jpeg"])
-    if image_file and manifest:
-        img_path = SETTINGS.data_dir / ("uploaded_image" + Path(image_file.name).suffix)
-        img_path.write_bytes(image_file.getvalue())
-        col1, col2 = st.columns([1, 2], gap="large")
-        with col1:
-            st.image(str(img_path), caption="Photo transmise")
-        with col2:
-            ctx = load_context()
-            from maintidoc.images import describe_with_vlm, find_similar_images
+    elif section == "Image":
+        st.markdown('<div class="question fade">Analyse d\'une photographie</div>', unsafe_allow_html=True)
+        st.markdown('<div class="hint">CLIP compare la photo aux figures indexées du PDF.</div>', unsafe_allow_html=True)
+        image_file = st.file_uploader("Photographie", type=["png", "jpg", "jpeg"])
+        if image_file and manifest:
+            img_path = SETTINGS.data_dir / ("uploaded_image" + Path(image_file.name).suffix)
+            img_path.write_bytes(image_file.getvalue())
+            c1, c2 = st.columns([1, 2], gap="large")
+            with c1:
+                st.image(str(img_path), caption="Photo transmise")
+            with c2:
+                ctx = load_context()
+                from maintidoc.images import describe_with_vlm, find_similar_images
 
-            with st.spinner("Analyse CLIP…"):
-                description = describe_with_vlm(img_path, SETTINGS) or "Description VLM non configurée."
-                hits = find_similar_images(img_path, ctx.store, ctx.clip, ctx.text_embedder, SETTINGS, top_k=top_k)
-            st.markdown(f'<div class="answer">{escape(description)}</div>', unsafe_allow_html=True)
-            source_rail(hits)
-    elif not manifest:
-        st.info("Index absent.")
+                with st.spinner("Analyse CLIP…"):
+                    description = describe_with_vlm(img_path, SETTINGS) or "Description VLM non configurée."
+                    hits = find_similar_images(img_path, ctx.store, ctx.clip, ctx.text_embedder, SETTINGS, top_k=top_k)
+                st.markdown(f'<div class="answer fade">{escape(description)}</div>', unsafe_allow_html=True)
+                source_grid(hits)
+        elif not manifest:
+            st.info("Index absent.")
 
-# ------------------------------------------------------------------ Historique & tickets
-with tab_ticket:
-    st.markdown('<p class="hint">Simulation du serveur MCP de l\'étape 3. Aucun ticket n\'est créé sans validation humaine explicite.</p>', unsafe_allow_html=True)
-    HISTORY = {
-        "P-101": [("2026-11-12", "Remplacement capteur température", "Karim"),
-                  ("2026-10-28", "Voyant orange — serrage connecteur", "Salma")],
-        "P-205": [("2026-11-20", "Contrôle périodique du panneau", "Assaad")],
-    }
-    OPEN = {"P-101": ["TK-0042 : contrôle du voyant (ouvert)"], "P-205": []}
-    equipment = st.text_input("Identifiant de l'équipement", value="P-101")
-    a, b = st.columns(2)
-    with a:
-        if st.button("Consulter l'historique", use_container_width=True):
-            st.session_state.equip = equipment
-    with b:
-        if st.button("Préparer un ticket", use_container_width=True):
-            st.session_state.draft = {
-                "equipment": equipment,
-                "title": "Vérification du voyant orange",
-                "description": truncate(
-                    st.session_state.messages[-1]["content"] if st.session_state.get("messages") else "Contrôle demandé",
-                    250,
-                ),
-                "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            }
-            st.session_state.approved = False
+    elif section == "Tickets":
+        st.markdown('<div class="question fade">Historique & tickets</div>', unsafe_allow_html=True)
+        st.markdown('<div class="hint">Simulation du serveur MCP de l\'étape 3. Aucun ticket n\'est créé sans validation humaine.</div>', unsafe_allow_html=True)
+        HISTORY = {
+            "P-101": [("2026-11-12", "Remplacement capteur température", "Karim"),
+                      ("2026-10-28", "Voyant orange — serrage connecteur", "Salma")],
+            "P-205": [("2026-11-20", "Contrôle périodique du panneau", "Assaad")],
+        }
+        OPEN = {"P-101": ["TK-0042 : contrôle du voyant (ouvert)"], "P-205": []}
+        equipment = st.text_input("Identifiant de l'équipement", value="P-101")
+        a, b = st.columns(2)
+        with a:
+            if st.button("Consulter l'historique", use_container_width=True):
+                st.session_state.equip = equipment
+        with b:
+            if st.button("Préparer un ticket", use_container_width=True):
+                st.session_state.draft = {
+                    "equipment": equipment,
+                    "title": "Vérification du voyant orange",
+                    "description": truncate(
+                        st.session_state.messages[-1]["content"] if st.session_state.get("messages") else "Contrôle demandé",
+                        250,
+                    ),
+                    "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                }
+                st.session_state.approved = False
+        if st.session_state.get("equip"):
+            e = st.session_state.equip
+            st.markdown('<div class="rail-title">Interventions</div>', unsafe_allow_html=True)
+            for date, action, who in HISTORY.get(e, []):
+                st.markdown(f"- **{date}** · {action} · *{who}*")
+            st.markdown("**Tickets ouverts :** " + (", ".join(OPEN.get(e, [])) or "aucun"))
+        if st.session_state.get("draft"):
+            d = st.session_state.draft
+            ticket_id = "TK-" + hashlib.sha256((d["equipment"] + d["title"]).encode()).hexdigest()[:6].upper()
+            st.markdown(
+                f'<div class="ticket"><b>Brouillon · {escape(d["equipment"])}</b><br>'
+                f'ID (idempotent) : <b>{ticket_id}</b><br>Titre : {escape(d["title"])}<br>'
+                f'Description : {escape(d["description"])}<br>Préparé le {d["created"]}</div>',
+                unsafe_allow_html=True,
+            )
+            token = st.text_input("Token d'approbation humaine", type="password")
+            if st.button("Approuver et créer le ticket"):
+                if token.strip():
+                    st.session_state.approved = True
+                else:
+                    st.warning("Un token d'approbation est requis.")
+            if st.session_state.get("approved"):
+                st.success(f"Ticket {ticket_id} créé (simulation) après validation humaine.")
 
-    if st.session_state.get("equip"):
-        e = st.session_state.equip
-        st.markdown('<div class="rail-title">Interventions</div>', unsafe_allow_html=True)
-        for date, action, who in HISTORY.get(e, []):
-            st.markdown(f"- **{date}** · {action} · *{who}*")
-        st.markdown("**Tickets ouverts :** " + (", ".join(OPEN.get(e, [])) or "aucun"))
-
-    if st.session_state.get("draft"):
-        d = st.session_state.draft
-        ticket_id = "TK-" + hashlib.sha256((d["equipment"] + d["title"]).encode()).hexdigest()[:6].upper()
-        st.markdown(
-            f'<div class="ticket"><b>Brouillon · {escape(d["equipment"])}</b><br>'
-            f'ID (idempotent) : <b>{ticket_id}</b><br>Titre : {escape(d["title"])}<br>'
-            f'Description : {escape(d["description"])}<br>Préparé le {d["created"]}</div>',
-            unsafe_allow_html=True,
-        )
-        token = st.text_input("Token d'approbation humaine", type="password")
-        if st.button("Approuver et créer le ticket"):
-            if token.strip():
-                st.session_state.approved = True
-            else:
-                st.warning("Un token d'approbation est requis.")
-        if st.session_state.get("approved"):
-            st.success(f"Ticket {ticket_id} créé (simulation) après validation humaine.")
-
-# ------------------------------------------------------------------ Corpus
-with tab_corpus:
-    if manifest:
-        if st.button("Charger des échantillons"):
-            ctx = load_context()
-            for typ in ["texte", "tableau", "image"]:
-                st.markdown(f"**{typ}**")
-                hits = ctx.store.query(ctx.embed_query("maintenance procédure équipement"), top_k=2, where={"type": typ})
-                source_rail(hits)
-        with st.expander("Manifeste JSON"):
-            st.json(manifest)
-    else:
-        st.info("Index absent.")
+    else:  # Corpus
+        st.markdown('<div class="question fade">Corpus & index</div>', unsafe_allow_html=True)
+        if manifest:
+            st.markdown(
+                f'<div class="hint">Document : <b>{escape(str(manifest["pdf"]))}</b> · '
+                f'stockage : <b>{manifest["backend"]}</b> · dimensions : <b>{manifest["dim"]}</b></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Charger des échantillons"):
+                ctx = load_context()
+                for typ in ["texte", "tableau", "image"]:
+                    st.markdown(f"**{typ}**")
+                    hits = ctx.store.query(ctx.embed_query("maintenance procédure équipement"), top_k=2, where={"type": typ})
+                    source_grid(hits)
+            with st.expander("Manifeste JSON"):
+                st.json(manifest)
+        else:
+            st.info("Index absent.")
 
 st.markdown(
-    '<div class="foot">MAINTiDOC · réponses fondées sur des sources vérifiables · '
-    "aucun pilotage d'équipement · validation humaine obligatoire</div>",
+    '<div class="foot">MAINTiDOC · sources vérifiables · aucun pilotage · validation humaine obligatoire</div>',
     unsafe_allow_html=True,
 )
