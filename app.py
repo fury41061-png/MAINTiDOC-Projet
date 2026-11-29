@@ -32,6 +32,9 @@ st.markdown(
       --teal-pale:#eaf4f5;
     }
     html,body,[class*="css"]{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;}
+    /* On cache la barre d'outils Streamlit (Deploy / menu) : l'appli garde son propre en-tete. */
+    header[data-testid="stHeader"],[data-testid="stTopBar"],[data-testid="stToolbar"],
+    [data-testid="stSidebarNav"]{display:none !important;}
     .block-container{max-width:1240px;padding-top:1.8rem;padding-bottom:3rem;}
     .stApp{background:var(--paper);}
     h1,h2,h3,h4{color:var(--ink);font-weight:600;letter-spacing:-.01em;}
