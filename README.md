@@ -1,5 +1,7 @@
 # MAINTiDOC — rendu de la partie 1
 
+![Logo MAINTiDOC](assets/logo-lockup.svg)
+
 Bon, voilà mon rendu pour la première partie du projet intégrateur. L'idée de départ,
 c'est un assistant pour les techniciens de maintenance : tu lui donnes un manuel, il te
 répond avec le numéro de page en référence. J'ai utilisé `attention is all you need.pdf`
@@ -66,14 +68,30 @@ PRESENTATION.md   mes notes pour la vidéo de présentation
 explanation of project.md / .pdf   rapport : explication du projet + glossaire des concepts
 make_report.py    petit script pour régénérer le PDF à partir du .md
 requirements.txt
-.env.example
+.env.example / .env
 docker-compose.yml
+assets/           les logos SVG (mark, animé, lockup)
+.vscode/          configuration de lancement et de debug
 maintidoc/        le code du pipeline
 ```
 
 Dans `maintidoc/` : `extraction.py` lit le PDF, `embeddings.py` fait les vecteurs,
 `store.py` gère la base, `images.py` s'occupe des photos, `indexer.py` assemble tout,
 `rag.py` génère la réponse et `agent.py` gère les outils.
+
+## L'interface
+
+L'interface est inspirée du système visuel de Perplexity (papier chaud, un seul accent
+turquoise, réponse en premier plan). Elle est organisée ainsi :
+
+- un **logo animé** dans l'en-tête (anneau qui tourne, ligne de scan, point qui pulse) ;
+- un **composeur en haut**, toujours visible pour poser une question ;
+- une **navigation verticale** : *Question*, *Image*, *Tickets*, *Corpus* ;
+- dans la réponse, les `[S1]` deviennent des citations turquoises en exposant, avec
+  des cartes de sources en dessous ;
+- un bouton « Tester le modèle local » pour vérifier qu'Ollama répond.
+
+Les modèles ne se chargent qu'au moment d'une demande : l'interface apparaît tout de suite.
 
 ## Les galères que j'ai eues
 
@@ -113,7 +131,8 @@ performances garanties.
 
 ## Ce qui reste à faire
 
-L'historique des interventions via MCP, la préparation des tickets et l'approbation
-humaine, c'est l'étape 3. Le bot Telegram/Discord et le déploiement, c'est l'étape 4.
-Je ne les ai pas mis là pour garder un rendu cohérent avec ce qui était demandé dans
-la première partie.
+L'onglet *Tickets* montre une **simulation** de l'historique et de la préparation de
+ticket avec approbation humaine (token + ID idempotent). Le vrai serveur MCP, les
+autorisations côté serveur et la création effective du ticket, c'est l'étape 3.
+Le bot Telegram/Discord et le déploiement, c'est l'étape 4. Je ne les ai pas mis là
+pour garder un rendu cohérent avec ce qui était demandé dans la première partie.

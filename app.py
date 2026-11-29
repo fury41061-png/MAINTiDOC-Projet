@@ -1,8 +1,8 @@
 """MAINTiDOC — structure en espace de travail.
 
-Mêmes couleurs que la version precedente. Nouvelle structure :
-composeur en haut, navigation verticale a gauche, contenu a droite.
-Animations discretes : apparition du contenu, cartes en cascade, point de statut.
+Mêmes couleurs que la version précédente. Nouvelle structure :
+composeur en haut, navigation verticale à gauche, contenu à droite.
+Animations discrètes : apparition du contenu, cartes en cascade, logo animé.
 
 Lancement : streamlit run app.py
 """
@@ -64,19 +64,8 @@ st.markdown(
     .wordmark{font-size:27px;font-weight:600;letter-spacing:-.03em;color:var(--ink);}
     .wordmark span{color:var(--teal);}
     .tagline{font-size:11.5px;color:var(--muted);}
-    .composer{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
-              box-shadow:0 1px 3px rgba(18,21,22,.04);animation:fadeUp .5s ease both;}
     .composer-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:8px;}
 
-    /* Navigation verticale */
-    .nav{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;
-         animation:slideIn .4s ease both;}
-    .nav .item{padding:10px 12px;border-radius:8px;font-size:13px;color:var(--muted);margin:2px 0;}
-    .nav .item.on{background:var(--teal-pale);color:var(--teal-deep);font-weight:600;}
-
-    /* Contenu */
-    .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;
-           animation:fadeUp .45s ease both;min-height:280px;}
     .question{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink);margin:0 0 14px;}
     .answer{font-size:15px;line-height:1.7;color:var(--ink);max-width:68ch;}
     .answer sup{color:var(--teal);font-weight:600;font-size:11px;vertical-align:super;margin-left:2px;}
@@ -132,7 +121,7 @@ st.markdown(
         <div><div class="wordmark">mainti<span>doc</span></div>
         <div class="tagline">Assistant documentaire pour techniciens de maintenance · réponses sourcées</div></div>
       </div>
-      <div class="tagline"><span class="pulse" style="color:var(--teal)">●</span> Qwen 1.7B · local</div>
+      <div class="tagline"><span class="pulse" style="color:var(--teal)">●</span> {escape(SETTINGS.ollama_model)} · local</div>
     </div>
     """,
     unsafe_allow_html=True,
