@@ -38,7 +38,7 @@ def retrieve(
     """Récupère les passages et leur donne un numéro de référence."""
     k = top_k or ctx.settings.top_k
     vector = ctx.embed_query(question)
-    hits = ctx.store.query(vector, top_k=k, where=where)
+    hits = ctx.store.query(vector, top_k=k, where=ctx.where(where))
     for rank, hit in enumerate(hits, start=1):
         hit.metadata["_rank"] = rank
     return hits

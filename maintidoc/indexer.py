@@ -35,6 +35,13 @@ class IndexContext:
             return self.clip.embed_text([text])[0]
         return self.text_embedder.embed_one(text)
 
+    def where(self, extra: dict | None = None) -> dict | None:
+        """Filtre imposé : uniquement le document actif, plus le filtre éventuel."""
+        filtre = {"doc_id": self.manifest["doc_id"]}
+        if extra:
+            filtre.update(extra)
+        return filtre
+
 
 _CONTEXT_CACHE: dict[tuple, IndexContext] = {}
 _CONTEXT_LOCK = threading.Lock()

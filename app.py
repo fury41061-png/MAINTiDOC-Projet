@@ -154,6 +154,9 @@ with st.sidebar:
     active_pdf = SETTINGS.data_dir / "uploaded.pdf" if uploaded is not None else SETTINGS.pdf_path
     if uploaded is not None:
         active_pdf.write_bytes(uploaded.getvalue())
+        # Important : le chemin doit rester celui du PDF téléversé après chaque
+        # re-exécution du script, sinon on recherche dans l'ancien document.
+        SETTINGS.pdf_path = active_pdf
     st.caption(f"Actif : **{active_pdf.name}**")
     if st.button("Construire l'index", type="primary", use_container_width=True):
         with st.spinner("Extraction et indexation…"):
@@ -363,7 +366,7 @@ with content_col:
 
                 with st.spinner("Analyse CLIP…"):
                     description = describe_with_vlm(img_path, SETTINGS) or "Description VLM non configurée."
-                    hits = find_similar_images(img_path, ctx.store, ctx.clip, ctx.text_embedder, SETTINGS, top_k=top_k)
+                    hits = find_similar_images(img_path, ctx.store, ctx.clip, ctx.text_embedder, SETTINGS, top_k=top_k, ctx=ctx)
                 st.markdown(f'<div class="answer fade">{escape(description)}</div>', unsafe_allow_html=True)
                 source_grid(hits)
         elif not manifest:
@@ -431,7 +434,7 @@ with content_col:
                 ctx = load_context()
                 for typ in ["texte", "tableau", "image"]:
                     st.markdown(f"**{typ}**")
-                    hits = ctx.store.query(ctx.embed_query("maintenance procédure équipement"), top_k=2, where={"type": typ})
+                    hits = ctx.store.query(ctx.embed_query("maintenance procédure équipement"), top_k=2, where=ctx.where({"type": typ}))
                     source_grid(hits)
             with st.expander("Manifeste JSON"):
                 st.json(manifest)

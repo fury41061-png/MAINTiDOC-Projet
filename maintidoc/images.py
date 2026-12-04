@@ -80,6 +80,7 @@ def find_similar_images(
     text_embedder,
     settings: Settings,
     top_k: int | None = None,
+    ctx=None,
 ) -> list[SearchHit]:
     """Chercher des images similaires à partir d'une photo.
 
@@ -103,7 +104,8 @@ def find_similar_images(
         description = describe_with_vlm(image_path, settings) or _Tmp.text
         vector = text_embedder.embed_one(description)
 
-    hits = store.query(vector, top_k=k, where={"type": "image"})
+    filtre = ctx.where({"type": "image"}) if ctx is not None else {"type": "image"}
+    hits = store.query(vector, top_k=k, where=filtre)
     for i, hit in enumerate(hits, start=1):
         hit.metadata["_rank"] = i
     return hits
