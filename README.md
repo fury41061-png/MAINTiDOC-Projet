@@ -2,6 +2,9 @@
 
 ![Logo MAINTiDOC](assets/logo-lockup.svg)
 
+📘 **Pour utiliser l'application et comprendre le RAG :** [`GUIDE_UTILISATION.md`](GUIDE_UTILISATION.md)
+🖥️ **Pour la lancer manuellement :** [`MANUEL.md`](MANUEL.md) · `START.bat` / `STOP.bat`
+
 Bon, voilà mon rendu pour la première partie du projet intégrateur. L'idée de départ,
 c'est un assistant pour les techniciens de maintenance : tu lui donnes un manuel, il te
 répond avec le numéro de page en référence. J'ai utilisé `attention is all you need.pdf`
