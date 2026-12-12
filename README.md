@@ -2,6 +2,10 @@
 
 ![Logo MAINTiDOC](assets/logo-lockup.svg)
 
+<p align="center">
+  <img src="docs/screenshots/01-question-agent-langchain.png" alt="MAINTiDOC — question posée en mode agent LangChain, avec réponse sourcée" width="100%">
+</p>
+
 📘 **Pour utiliser l'application et comprendre le RAG :** [`GUIDE_UTILISATION.md`](GUIDE_UTILISATION.md)
 🖥️ **Pour la lancer manuellement :** [`MANUEL.md`](MANUEL.md) · `START.bat` / `STOP.bat`
 
@@ -74,6 +78,7 @@ requirements.txt
 .env.example / .env
 docker-compose.yml
 assets/           les logos SVG (mark, animé, lockup)
+docs/             les captures d'écran utilisées dans ce README
 .vscode/          configuration de lancement et de debug
 maintidoc/        le code du pipeline
 ```
@@ -98,6 +103,16 @@ Les modèles se chargent en arrière-plan dès l'ouverture de la page : l'interf
 tout de suite et la première question n'a pas à attendre le chargement de CLIP. La génération
 reste limitée (3 passages, 220 tokens) parce que Qwen tourne sur CPU : environ 25 s par
 réponse sur cette machine, ce qui est une observation et pas une garantie.
+
+### Captures d'écran
+
+| Question — RAG direct | Analyse d'image (CLIP) |
+|:---:|:---:|
+| ![Question en mode RAG direct](docs/screenshots/02-question-rag-direct.png) | ![Analyse d'une photographie avec CLIP](docs/screenshots/03-analyse-photo-clip.png) |
+
+| Historique & tickets | Corpus & index |
+|:---:|:---:|
+| ![Historique et préparation de ticket](docs/screenshots/04-historique-tickets.png) | ![Corpus et manifeste de l'index](docs/screenshots/05-corpus-index.png) |
 
 ## Les galères que j'ai eues
 
