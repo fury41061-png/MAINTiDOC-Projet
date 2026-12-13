@@ -75,9 +75,9 @@ Durée visée : 3-4 minutes.
 > truc que je voulais vraiment garder. Et tout tourne avec des modèles ouverts, donc
 > pas de clé API à cacher.
 > Les limites, je les vois bien : CLIP coupe à 77 tokens donc les passages doivent être
-> courts, et les tableaux un peu complexes passent mal. Et puis surtout, là on est que
-> sur la partie 1. L'historique des interventions, les tickets et l'approbation humaine,
-> je ne les ai pas faits — c'est l'étape 3 et 4 du projet. »
+> courts, et les tableaux un peu complexes passent mal. L'historique et les tickets avec
+> approbation humaine sont maintenant en place avec un serveur MCP, c'est l'étape 3.
+> Ce qui reste, c'est le bot Telegram/Discord et le déploiement — l'étape 4. »
 
 ---
 

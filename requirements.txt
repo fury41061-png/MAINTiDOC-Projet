@@ -27,3 +27,7 @@ chromadb>=1.0
 ollama>=0.4
 langchain>=0.3
 langchain-ollama>=0.3
+
+# Étape 3 : orchestration LangGraph et serveur/client MCP
+langgraph>=1.0
+mcp>=2.0

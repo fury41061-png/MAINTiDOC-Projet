@@ -1,4 +1,4 @@
-# MAINTiDOC — rendu de la partie 1
+# MAINTiDOC — assistant documentaire (parties 1 et 3)
 
 ![Logo MAINTiDOC](assets/logo-lockup.svg)
 
@@ -8,8 +8,9 @@
 
 📘 **Pour utiliser l'application et comprendre le RAG :** [`GUIDE_UTILISATION.md`](GUIDE_UTILISATION.md)
 🖥️ **Pour la lancer manuellement :** [`MANUEL.md`](MANUEL.md) · `START.bat` / `STOP.bat`
+🔌 **Étape 3 (MCP, tickets, validation humaine) :** [`docs/ETAPE3.md`](docs/ETAPE3.md)
 
-Bon, voilà mon rendu pour la première partie du projet intégrateur. L'idée de départ,
+Bon, voilà mon rendu pour le projet intégrateur (partie 1 puis étape 3). L'idée de départ,
 c'est un assistant pour les techniciens de maintenance : tu lui donnes un manuel, il te
 répond avec le numéro de page en référence. J'ai utilisé `attention is all you need.pdf`
 comme corpus, pas parce que c'est un manuel de maintenance (bon, ça c'est le défaut du
@@ -22,16 +23,16 @@ la feuille de route).
 
 ## Ce que j'ai fait, dans l'ordre
 
-Au début je voulais partir sur le truc complet avec le serveur MCP, les tickets et le bot
-Telegram. Puis j'ai relu la feuille de route et j'ai vu que la partie 1 s'arrête au RAG
-agentique multimodal. J'ai donc fait simplement :
+J'ai d'abord livré la partie 1, puis enchaîné sur l'étape 3 de la feuille de route :
 
 1. extraction du PDF (texte + tableaux + images), avec les numéros de page gardés ;
 2. embeddings en local, et indexation des vecteurs dans PGVector (avec repli Chroma) ;
 3. CLIP pour les images, avec une description textuelle indexée à côté ;
 4. un RAG avec Qwen sur Ollama, qui cite ses sources ;
 5. une interface Streamlit pour charger un PDF et poser des questions ;
-6. un agent LangChain qui choisit tout seul entre recherche texte / tableau / image.
+6. un agent LangChain qui choisit tout seul entre recherche texte / tableau / image ;
+7. un serveur MCP de démonstration (historique, tickets, création contrôlée) ;
+8. un workflow LangGraph qui prépare un ticket et s'arrête pour une validation humaine.
 
 ## Comment ça tourne
 
@@ -69,6 +70,8 @@ tourne partout.
 app.py            l'interface Streamlit
 build_index.py    script pour construire l'index et tester une récupération
 verify.py         petit contrôle des dépendances et de l'index
+demo_step3.py     démonstration MCP + tickets bout en bout
+tests/            tests de l'étape 3 (python -m unittest discover -s tests -v)
 README.md         ce fichier
 JOURNAL.md        mon journal de bord (les étapes et les galères)
 PRESENTATION.md   mes notes pour la vidéo de présentation
@@ -78,14 +81,16 @@ requirements.txt
 .env.example / .env
 docker-compose.yml
 assets/           les logos SVG (mark, animé, lockup)
-docs/             les captures d'écran utilisées dans ce README
+docs/             captures d'écran + docs/ETAPE3.md (architecture MCP)
 .vscode/          configuration de lancement et de debug
 maintidoc/        le code du pipeline
 ```
 
 Dans `maintidoc/` : `extraction.py` lit le PDF, `embeddings.py` fait les vecteurs,
 `store.py` gère la base, `images.py` s'occupe des photos, `indexer.py` assemble tout,
-`rag.py` génère la réponse et `agent.py` gère les outils.
+`rag.py` génère la réponse et `agent.py` gère les outils. Pour l'étape 3 :
+`maintenance.py` (droits, token, idempotence), `mcp_tools.py`, `mcp_server.py`,
+`mcp_client.py` et `workflow.py` (LangGraph).
 
 ## L'interface
 
@@ -150,10 +155,21 @@ avec une similarité autour de 0,83. Une image extraite du PDF retrouve la même
 avec une similarité de 1,000. Ce sont juste mes relevés sur ce corpus, pas des
 performances garanties.
 
+## L'étape 3 est là
+
+L'onglet *Tickets* utilise maintenant un **vrai serveur MCP** (transport stdio) et un
+**workflow LangGraph** : consultation de l'historique, brouillon, `interrupt()` pour
+l'approbation humaine, puis création seulement après validation. Les droits, le token
+signé lié au contenu exact et l'idempotence sont vérifiés côté serveur. Tout est détaillé
+dans [`docs/ETAPE3.md`](docs/ETAPE3.md), et la démo en ligne de commande est :
+
+```bash
+python demo_step3.py --approve
+python -m unittest discover -s tests -v
+```
+
 ## Ce qui reste à faire
 
-L'onglet *Tickets* montre une **simulation** de l'historique et de la préparation de
-ticket avec approbation humaine (token + ID idempotent). Le vrai serveur MCP, les
-autorisations côté serveur et la création effective du ticket, c'est l'étape 3.
-Le bot Telegram/Discord et le déploiement, c'est l'étape 4. Je ne les ai pas mis là
-pour garder un rendu cohérent avec ce qui était demandé dans la première partie.
+L'étape 4 : bot Telegram ou Discord relié au backend, identités de messagerie autorisées,
+déploiement Docker Compose, tests d'injection/contrôle d'accès et rapport d'évaluation.
+Les données de maintenance restent simulées : pas de GLPI ou Jira réel pour l'instant.

@@ -74,12 +74,18 @@ Dépose une photo de panneau ou de schéma → CLIP retrouve les figures similai
 Si un modèle de vision est configuré (`VLM_MODEL`), il décrit aussi la photo.
 
 ### 🎫 Tickets
-Simulation de l'étape 3 (MCP) :
-1. Entre un identifiant d'équipement (`P-101` par défaut).
-2. **Consulter l'historique** → interventions et tickets ouverts.
-3. **Préparer un ticket** → brouillon avec un ID idempotent (`TK-xxxxxx`).
-4. Entre un **token d'approbation humaine** puis clique sur **Approuver et créer le ticket**.
-   Sans token, rien n'est créé — c'est la règle du projet.
+Étape 3 : serveur MCP + workflow LangGraph, avec validation humaine obligatoire.
+1. Choisis l'**identité applicative** (`tech-demo` peut consulter et créer,
+   `observateur` est en lecture seule).
+2. Entre un identifiant d'équipement (`P-101` par défaut).
+3. **Consulter l'historique** → interventions et tickets ouverts lus via le serveur MCP.
+4. **Préparer le ticket** → le graphe consulte l'historique, construit un brouillon
+   avec un ID idempotent (`TK-xxxxxx`) et s'arrête sur `interrupt()`.
+5. Coche la case de vérification du contenu exact, puis **Approuver et créer le ticket**
+   (ou **Refuser et annuler**). Le token signé est lié au contenu et à l'utilisateur :
+   modifier le brouillon ou changer d'identité fait refuser la création côté serveur.
+
+Voir [`docs/ETAPE3.md`](docs/ETAPE3.md) pour l'architecture et la démo en ligne de commande.
 
 ### 📊 Corpus
 Voir le manifeste de l'index et charger quelques échantillons par type (texte, tableau, image).

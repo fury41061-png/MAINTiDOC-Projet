@@ -9,10 +9,9 @@ Lancement : streamlit run app.py
 
 from __future__ import annotations
 
-import hashlib
 import re
 import threading
-from datetime import datetime
+import uuid
 from html import escape
 from pathlib import Path
 
@@ -373,54 +372,125 @@ with content_col:
             st.info("Index absent.")
 
     elif section == "Tickets":
+        from maintidoc.mcp_client import MaintenanceMCPClient
+        from maintidoc.workflow import Command, build_graph
+
         st.markdown('<div class="question fade">Historique & tickets</div>', unsafe_allow_html=True)
-        st.markdown('<div class="hint">Simulation du serveur MCP de l\'étape 3. Aucun ticket n\'est créé sans validation humaine.</div>', unsafe_allow_html=True)
-        HISTORY = {
-            "P-101": [("2026-11-12", "Remplacement capteur température", "Karim"),
-                      ("2026-10-28", "Voyant orange — serrage connecteur", "Salma")],
-            "P-205": [("2026-11-20", "Contrôle périodique du panneau", "Assaad")],
-        }
-        OPEN = {"P-101": ["TK-0042 : contrôle du voyant (ouvert)"], "P-205": []}
+        st.markdown(
+            '<div class="hint">Étape 3 : serveur MCP de démonstration, workflow LangGraph et '
+            'validation humaine. Aucun ticket n\'est créé sans approbation explicite.</div>',
+            unsafe_allow_html=True,
+        )
+
+        user = st.text_input("Identité applicative", value=st.session_state.get("step3_user", "tech-demo"))
+        st.session_state.step3_user = user
         equipment = st.text_input("Identifiant de l'équipement", value="P-101")
+        title = st.text_input("Titre du ticket", value="Vérification du voyant orange")
+        description = st.text_area("Description", value="Contrôle du connecteur du capteur de température.")
+
         a, b = st.columns(2)
         with a:
             if st.button("Consulter l'historique", use_container_width=True):
-                st.session_state.equip = equipment
-        with b:
-            if st.button("Préparer un ticket", use_container_width=True):
-                st.session_state.draft = {
-                    "equipment": equipment,
-                    "title": "Vérification du voyant orange",
-                    "description": truncate(
-                        st.session_state.messages[-1]["content"] if st.session_state.get("messages") else "Contrôle demandé",
-                        250,
-                    ),
-                    "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                with st.spinner("Appel MCP…"):
+                    client = MaintenanceMCPClient(user=user)
+                    history = client.history(equipment)
+                    tickets = client.open_tickets(equipment)
+                st.session_state.step3_lookup = {
+                    "equipment": equipment.strip().upper(),
+                    "history": history,
+                    "tickets": tickets,
                 }
-                st.session_state.approved = False
-        if st.session_state.get("equip"):
-            e = st.session_state.equip
+                st.session_state.step3_pending = False
+        with b:
+            if st.button("Préparer le ticket", use_container_width=True):
+                with st.spinner("Workflow LangGraph…"):
+                    graph = build_graph(MaintenanceMCPClient(user=user))
+                    thread = uuid.uuid4().hex
+                    question = (
+                        f"Consulte l'historique de {equipment}, prépare un ticket : {title}. {description}"
+                    )
+                    state = graph.invoke(
+                        {
+                            "question": question,
+                            "equipment_id": equipment,
+                            "title": title,
+                            "description": description,
+                            "user": user,
+                        },
+                        {"configurable": {"thread_id": thread}},
+                    )
+                st.session_state.step3_graph = graph
+                st.session_state.step3_thread = thread
+                st.session_state.step3_state = state
+                st.session_state.step3_pending = bool(state.get("__interrupt__"))
+                st.session_state.step3_final = None
+
+        lookup = st.session_state.get("step3_lookup")
+        if lookup:
             st.markdown('<div class="rail-title">Interventions</div>', unsafe_allow_html=True)
-            for date, action, who in HISTORY.get(e, []):
-                st.markdown(f"- **{date}** · {action} · *{who}*")
-            st.markdown("**Tickets ouverts :** " + (", ".join(OPEN.get(e, [])) or "aucun"))
-        if st.session_state.get("draft"):
-            d = st.session_state.draft
-            ticket_id = "TK-" + hashlib.sha256((d["equipment"] + d["title"]).encode()).hexdigest()[:6].upper()
+            history = lookup["history"]
+            if history.get("status") == "ok":
+                for item in history.get("history", []):
+                    st.markdown(f"- **{item['date']}** · {escape(item['action'])} · *{escape(item['by'])}*")
+            else:
+                st.warning(history.get("reason", "Historique indisponible."))
+            tickets = lookup["tickets"]
+            ouverts = tickets.get("tickets", []) if tickets.get("status") == "ok" else []
             st.markdown(
-                f'<div class="ticket"><b>Brouillon · {escape(d["equipment"])}</b><br>'
-                f'ID (idempotent) : <b>{ticket_id}</b><br>Titre : {escape(d["title"])}<br>'
-                f'Description : {escape(d["description"])}<br>Préparé le {d["created"]}</div>',
+                "**Tickets ouverts :** "
+                + (", ".join(f"{t['id']} : {escape(t['title'])}" for t in ouverts) or "aucun")
+            )
+            if tickets.get("status") != "ok":
+                st.warning(tickets.get("reason", "Tickets indisponibles."))
+
+        if st.session_state.get("step3_pending"):
+            state = st.session_state.step3_state
+            draft = state.get("draft", {})
+            st.markdown(
+                f'<div class="ticket"><b>Brouillon · {escape(draft.get("equipment_id", ""))}</b><br>'
+                f'ID (idempotent) : <b>{escape(state.get("ticket_id", ""))}</b><br>'
+                f'Titre : {escape(draft.get("title", ""))}<br>'
+                f'Description : {escape(draft.get("description", ""))}</div>',
                 unsafe_allow_html=True,
             )
-            token = st.text_input("Token d'approbation humaine", type="password")
-            if st.button("Approuver et créer le ticket"):
-                if token.strip():
-                    st.session_state.approved = True
-                else:
-                    st.warning("Un token d'approbation est requis.")
-            if st.session_state.get("approved"):
-                st.success(f"Ticket {ticket_id} créé (simulation) après validation humaine.")
+            with st.expander("Token d'approbation (lié au contenu exact et à l'utilisateur)"):
+                st.code(state.get("approval_token", ""), language="text")
+            checked = st.checkbox("J'ai vérifié le contenu exact ci-dessus")
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button("Approuver et créer le ticket", disabled=not checked, use_container_width=True):
+                    final = st.session_state.step3_graph.invoke(
+                        Command(resume={"approved": True, "user": user}),
+                        {"configurable": {"thread_id": st.session_state.step3_thread}},
+                    )
+                    st.session_state.step3_final = final["result"]
+                    st.session_state.step3_pending = False
+                    st.rerun()
+            with c2:
+                if st.button("Refuser et annuler", use_container_width=True):
+                    final = st.session_state.step3_graph.invoke(
+                        Command(resume={"approved": False, "user": user}),
+                        {"configurable": {"thread_id": st.session_state.step3_thread}},
+                    )
+                    st.session_state.step3_final = final["result"]
+                    st.session_state.step3_pending = False
+                    st.rerun()
+
+        final = st.session_state.get("step3_final")
+        if final:
+            ticket = final.get("ticket", {})
+            if ticket.get("status") == "ok":
+                created = ticket.get("ticket", {})
+                st.success(
+                    f"Ticket {created.get('id')} {'déjà existant (idempotence)' if ticket.get('duplicate') else 'créé'} "
+                    f"après validation humaine — {escape(created.get('equipment_id', ''))}."
+                )
+            elif ticket.get("status") == "cancelled":
+                st.info("Approbation annulée : aucun ticket créé.")
+            else:
+                st.error(ticket.get("reason", "Création refusée par le serveur MCP."))
+            for note in final.get("notes", []):
+                st.caption(note)
 
     else:  # Corpus
         st.markdown('<div class="question fade">Corpus & index</div>', unsafe_allow_html=True)

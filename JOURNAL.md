@@ -66,4 +66,16 @@ repli vers Chroma ne traîne pas. Je pourrai tester pour de vrai plus tard.
 - Ajouter `llama-index-readers-file` si je veux que LlamaIndex lise le PDF directement,
   mais bon, PyMuPDF marche très bien comme ça.
 - Voir si un VLM local (`qwen2.5vl`) améliore vraiment les descriptions d'images.
-- Passer à l'étape 3 : MCP, historique, tickets et validation humaine.
+- Passer à l'étape 4 : bot Telegram/Discord, identités autorisées et Docker Compose.
+
+## Étape 3 — MCP et tickets (fait)
+
+J'ai écrit le service de maintenance avec les droits, le token signé (HMAC) et
+l'idempotence, puis exposé les outils dans un serveur MCP en stdio. Le client peut
+aussi tourner « en mémoire » quand le SDK n'est pas installé : comme ça l'interface
+reste utilisable partout. Le workflow LangGraph s'arrête avec `interrupt()` avant la
+création ; le bouton d'approbation reprend avec `Command(resume=...)`. J'ai mis les
+tests dans `tests/test_step3.py` : ils vérifient le refus sans token, la modification
+du brouillon, le token lié à un autre utilisateur, l'expiration, les doublons et le
+refus. La démo `demo_step3.py --approve` montre le bout en bout. Détails dans
+`docs/ETAPE3.md`.

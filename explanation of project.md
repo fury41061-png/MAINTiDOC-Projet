@@ -63,14 +63,14 @@ ou dans les images. On voit les outils utilisés au-dessus de la réponse.
 | **LangChain** | Bibliothèque pour assembler modèles + outils + prompts | Orchestration de l'agent |
 | **Agent** | IA qui choisit elle-même quels outils utiliser | search_text, search_images… |
 | **Tool calling** | Le modèle demande à exécuter une fonction | C'est comment l'agent cherche |
-| **MCP** | Protocole pour connecter des outils externes | Prévu étape 3 (historique, tickets) |
-| **LangGraph** | Bibliothèque pour faire des workflows à étapes | Prévu étape 3 |
+| **MCP** | Protocole pour connecter des outils externes | Serveur de démo : `mcp_server.py` |
+| **LangGraph** | Bibliothèque pour faire des workflows à étapes | Workflow tickets : `workflow.py` |
 | **Fine-tuning** | Réentraîner un modèle sur ses propres exemples | Prévu étape 2 |
 | **Reranker** | Modèle qui réordonne les résultats pour les améliorer | Prévu étape 2 |
 | **nDCG@5 / MRR@10** | Métriques pour mesurer la qualité de la recherche | Prévu étape 2 |
 | **Human-in-the-loop** | Une humain valide avant une action importante | Ticket créé seulement après accord |
 | **Ticket de maintenance** | Fiche de demande d'intervention | Préparé, pas créé automatiquement |
-| **Idempotence** | Éviter de créer deux fois la même chose | Prévu étape 3 |
+| **Idempotence** | Éviter de créer deux fois la même chose | Clé dans `maintenance.py` |
 | **Prompt injection** | Un document malveillant essaie de donner des ordres au modèle | On traite les sources comme des données |
 | **Streamlit** | Bibliothèque pour faire une interface web en Python | Notre interface |
 | **Docker Compose** | Lance plusieurs services avec un seul fichier | Postgres + pgvector, Ollama |
@@ -89,7 +89,7 @@ ou dans les images. On voit les outils utilisés au-dessus de la réponse.
 ## 5. Ce qui n'est pas encore fait
 
 - **Étape 2** : fine-tuning, reranker, métriques de recherche.
-- **Étape 3** : serveur MCP, historique des interventions, tickets avec validation humaine.
+- **Étape 3** : faite — serveur MCP, historique, tickets avec validation humaine (`docs/ETAPE3.md`).
 - **Étape 4** : bot Telegram/Discord, sécurité, déploiement Docker.
 
 ## 6. Pour lancer et vérifier
